@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=viewers1">
+<link rel="stylesheet" href="ticker.css?v=panel10">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -74,7 +74,7 @@
 <div class="stamp"><span id="wallTitle" hidden><img src="/district-eoy-ticker/district.webp" alt="District" width="1433" height="399">EOY Ticker · <span id="wallDate">18 Dec 2026</span></span><span id="staticState" hidden></span><div id="modes" class="switch" role="group" aria-label="Count to display"><button type="button" id="modeEst" aria-pressed="true"><span class="dot"></span><span id="state">Estimate</span></button><button type="button" id="modeRep" aria-pressed="false">Reported</button></div><span class="clock" id="clock"></span></div>
 <p id="syncWarning" hidden></p><h1><span id="todayLabel" tabindex="-1">Daily unique app opens</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily opens"></button></h1>
 <div id="ticker" role="img" aria-live="off" aria-label="Loading count"></div>
-<div class="run"><span id="speed"><svg viewBox="0 0 24 24" class="icon"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span id="rate"></span></span><span id="last"></span>
+<div class="run"><span id="last"></span><span id="speed"><svg viewBox="0 0 24 24" class="icon"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span id="rate"></span></span>
  <button type="button" id="reviewGaps" hidden aria-controls="gapReview"><span id="gapLink"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
 </div>
 <button id="reportHours" type="button" hidden aria-haspopup="dialog"></button>
@@ -92,7 +92,7 @@
 <div data-explain="goal" class="trackbox" id="activeTrack">
 <div class="row">
 <span id="monthProgress" hidden></span><label id="targetLabel" class="target">Daily target <select id="goal" aria-label="Daily target"></select></label>
-<span id="eta"></span><div id="progressCopy"><span id="goalBasis"></span><b id="pct"></b><span id="gap"></span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily goal"></button></div>
+<span id="eta"></span><div id="progressCopy" role="group" aria-labelledby="targetLabel goalBasis pct" aria-describedby="gap"><span id="goalBasis"></span><b id="pct"></b><span id="gap"></span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily goal"></button></div>
 </div>
 <div class="track" id="barParent" aria-hidden="true"><div id="bar"></div><div id="reportedFill"></div></div>
 </div>
@@ -110,8 +110,14 @@
 <div class="grid" id="hourPage" role="tabpanel" aria-labelledby="tabHour">
 <section class="panel" id="metrics" aria-label="Pace at last report"><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div></section>
 <section data-explain="chart" class="panel" id="opensChart">
-<div class="row trendHead"><h2>Hourly trend<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain chart and estimates"></button></h2>
+<div class="row trendHead"><h2>Cumulative opens<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain chart and estimates"></button></h2>
+ <div id="reportSteps" class="stepPair" role="group" aria-label="Browse recorded opens" hidden>
+  <span>Reports</span>
+  <button type="button" id="prevReading" aria-label="Previous report" title="Previous report" aria-controls="plot tip"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
+  <button type="button" id="nextReading" aria-label="Next report" title="Next report" aria-controls="plot tip"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>
+ </div>
 </div>
+<span class="planContext" id="readingAnnouncement" role="status" aria-atomic="true"></span>
 <div id="comparison">
  <div id="tip" role="group">
   <div class="compareCell"><span id="compareDay"></span><strong id="compareCount"></strong></div>
@@ -135,7 +141,7 @@
 </details>
 </section>
 <section data-explain="hours" class="panel" id="hourPanel">
-<div class="row"><h2><span id="hourLabel">Hourly forecast</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain hourly figures"></button></h2><button type="button" id="showLog" aria-controls="reportLog" aria-expanded="false">View reports</button></div>
+<div class="row"><h2><span id="hourLabel" tabindex="-1">Hourly forecast</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain hourly figures"></button></h2><button type="button" id="showLog" aria-controls="reportLog" aria-expanded="false">View reports</button></div>
 <div id="reportLog" hidden></div>
 <div id="forecastBody">
 <p id="forecastStamp" hidden></p>
@@ -157,7 +163,13 @@
   <div class="sessionKey"><span>Report</span><span id="csvSessionKey">CSV</span><span id="referenceKey">Comparison only</span><span id="missingSessionKey">Missing</span></div>
   <div id="sessionBars" tabindex="0" role="slider" aria-label="Session start hour in IST. Use arrow keys to inspect." aria-valuemin="0" aria-valuemax="23" aria-valuenow="0"></div>
   <div class="sessionScale" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
-  <div id="sessionInspect"><b id="sessionTime"></b><strong id="sessionValue"></strong><span id="sessionSource"></span></div>
+  <div id="sessionInspect"><b id="sessionTime"></b>
+    <div class="stepPair" id="sessionSteps" role="group" aria-label="Browse hourly sessions">
+     <button type="button" id="prevSession" aria-label="Previous hour" title="Previous hour" aria-controls="sessionBars sessionValue"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
+     <button type="button" id="nextSession" aria-label="Next hour" title="Next hour" aria-controls="sessionBars sessionValue"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>
+    </div>
+    <span id="sessionAnnouncement" role="status" aria-atomic="true" class="planContext"></span>
+    <strong id="sessionValue"></strong><span id="sessionSource"></span></div>
   <div id="sCompare" aria-label="Reported comparisons for selected session hour"></div>
   <p id="sessionInfo" class="mini"></p>
   <div id="sessionTable" data-explain="sessions" role="region" aria-label="Hourly session comparisons" tabindex="0"></div>
@@ -266,7 +278,7 @@
     <div class="weekLegend" aria-label="Weekly chart key"><span>Reported</span><span>Estimated remainder</span><span>Goal</span></div><div id="weekly"></div>
     <p class="mini" id="modeCopy"></p>
     <div id="weekDetails">
-      <div class="row flexLine"><div><h3 id="weekHeading" tabindex="-1"></h3><p id="weekTargetText"></p></div><div class="weekNav"><button type="button" id="weekPrev" aria-label="Previous week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" id="weekNext" aria-label="Next week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button type="button" id="planCsv">Export 41 days</button></div></div>
+      <div class="row flexLine"><div><h3 id="weekHeading" tabindex="-1"></h3><span id="weekAnnouncement" role="status" aria-atomic="true" class="planContext"></span><p id="weekTargetText"></p></div><div class="weekNav"><button type="button" id="weekPrev" aria-label="Previous week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" id="weekNext" aria-label="Next week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button type="button" id="planCsv">Export 41 days</button></div></div>
       <p id="weekConfirmed" class="mini"></p>
       <div id="planDays" role="region" tabindex="0" aria-label="Daily targets, actuals and forecasts"></div>
       <p class="mini">* Latest partial report. Only Finish and Campaign include estimates. Figures for 1–17 Dec are rounded to the nearest thousand.</p>
@@ -278,7 +290,7 @@
     <p class="mini">Select a date to compare its total with its goal. Hatched cells show forecasts. Figures in lakhs.</p>
   </div>
 </section>
-<div id="depthInvite"><span id="depthText"></span><button type="button" id="depthOpen">Open Nerd mode <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
+<div id="depthInvite"><span id="depthText"></span><button type="button" id="depthOpen" aria-describedby="depthText">Open Nerd mode <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
 <div class="foot">
 <p><button id="refresh" title="Refresh shared reports" aria-label="Refresh shared reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button><span id="shared" role="status">Connecting…</span><span id="status"></span></p>
 <button id="opsLink" type="button" aria-haspopup="dialog">Report health</button>
@@ -355,7 +367,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=viewers1"></script>
+<script src="ticker.js?v=panel10"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

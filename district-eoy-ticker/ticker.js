@@ -368,7 +368,7 @@ function syncGoalControls(){
    $('planPreview').checked=false;$('planPreview').disabled=true;$('planPreviewLabel').hidden=true;
    $('periodBasis').disabled=true;$('periodBasis').value='month';
    $('carryCopy').textContent=$('carryTitle').textContent='';
-   if($('sharePreview'))$('sharePreview').hidden=true;
+
  }
 }
 function setDailyGoal(){
@@ -678,9 +678,14 @@ function renderForecastContext(){
  const projected=expectedPace(pace);
  // Keep an old forecast clearly dated and avoid comparing a stale pace.
  let note=line+' · Forecast uses the '+basis;
- if(projected!==null&&pace.recent!==null&&pace.left&&perSec(pace.recent)!==perSec(pace.needed)&&perSec(projected)!==perSec(pace.needed)){
-   if(pace.recent>pace.needed&&projected<pace.needed)note='Recent pace is above the required rate. The '+basis+' suggests a slower finish.';
-   if(pace.recent<pace.needed&&projected>pace.needed)note='Recent pace is below the required rate. The '+basis+' suggests a pickup.';
+ if(projected!==null&&pace.left){
+   const displayDelta=Number(perSec(projected))-Number(perSec(pace.needed));
+   const delta=Number.isFinite(displayDelta)?displayDelta:projected-pace.needed;
+   const opposite=pace.recent!==null&&(pace.recent-pace.needed)*delta<0;
+   const why=opposite?'The '+basis+' suggests a '+(delta<0?'slower finish.':'pickup.'):'Based on the '+basis+'.';
+   const level=perSec(projected)===perSec(pace.needed);
+   const gap=level?'within 0.01 opens/sec of':perSec(Math.abs(delta))+' opens/sec '+(delta<0?'below':'above');
+   note='Forecast pace is <strong class="paceDelta">'+gap+'</strong> the required rate. '+why;
  }
  $('forecastContext').innerHTML=note;
  const context=$('forecastContext');
@@ -846,7 +851,7 @@ function tick(force=false){
     const compare=anchor.t-first<=9000&&(selectedDay===18?first>=seed.t:hasForecast(earlier)&&prior>0);
     const diff=compare?anchor.count-project(earlier,anchor.t).count:null;
     $('rate').textContent=final?'Confirmed':reported?first?'+'+fmt(since)+' in '+((anchor.t-first)/60)+' min':'First report':ended?'Day ended':'Est. '+p.rate.toFixed(1)+' opens/sec';
-    $('last').innerHTML=final?'Full day · '+longDate(selectedDay):reported?(diff===null?(first?'Since '+timeLabel(first):'Daily count to date'):diff===0?'In line with the replayed forecast':fmt(Math.abs(diff))+(diff>0?' above':' below')+' the replayed forecast'):'Last report &nbsp;<strong>'+fmt(anchor.count)+'</strong> at '+timeLabel(anchor.t);
+    $('last').innerHTML=final?'Full day · '+longDate(selectedDay):reported?(diff===null?(first?'Since '+timeLabel(first):'Daily count to date'):diff===0?'In line with the replayed forecast':fmt(Math.abs(diff))+(diff>0?' above':' below')+' the replayed forecast'):'<span class="reportRef">Last report <strong>'+fmt(anchor.count)+'</strong></span> <time>at '+timeLabel(anchor.t)+'</time><span id="reportAge"></span>';
     if(ended&&!final)$('last').innerHTML+=' · Final pending';
     if(overdue()){
       $('last').textContent=forecast?'':'Waiting for a report from 8 AM IST or later.';
@@ -882,8 +887,7 @@ function tick(force=false){
  }
  if(!reported&&!ended&&anchor&&t-anchor.t>=3600){
     const elapsed=Math.floor((t-anchor.t)/60);
-    const label='Last report · '+fmt(anchor.count)+' at '+timeLabel(anchor.t)+' · '+elapsed+' min ago';
-    if($('last').textContent!==label)$('last').textContent=label;
+    if($('reportAge'))writeText('reportAge',' · '+elapsed+' min ago');
  }
  lastTick=t;
 }
@@ -947,7 +951,7 @@ function drawChart(t){
    out+='<rect class="missingPeriod" x="'+left+'" y="'+top+'" width="'+(right-left)+'" height="'+(bottom-top)+'"/><path class="periodEdge" d="M'+left+' '+top+'V'+bottom+'M'+right+' '+top+'V'+bottom+'"/>';
  }
  const gapCopy=range&&range[1][1]>=range[0][1]?fmt(range[1][1]-range[0][1])+' new opens from '+timeLabel(range[0][0])+' to '+timeLabel(range[1][0])+'. Hourly split unavailable.':missingLines?'Line breaks mark gaps over 2½ hours.':'';
- $('chartGaps').textContent=[gapCopy,inferredClose(anchor)?'The close comes from MTD and is shown separately.':''].filter(Boolean).join(' ');
+ $('chartGaps').textContent=[gapCopy,inferredClose(anchor)?'The hollow diamond marks a close inferred from MTD.':''].filter(Boolean).join(' ');
  if(range&&range[1][1]>=range[0][1]){
    const lead=document.createElement('strong');
    lead.textContent=fmt(range[1][1]-range[0][1])+' new opens';
@@ -973,7 +977,8 @@ function drawChart(t){
  }
  out+=a.slice(1,-1).map(([s,n])=>'<circle cx="'+x(s)+'" cy="'+y(n)+'" r="'+(w>=440?2.6:1.65)+'" fill="var(--measured)" stroke="var(--canvas)" stroke-width="1"/>').join('');
  out+='<g id="reportedTag"><path d="M'+ax+' 25V'+ay+'" stroke="var(--measured)" opacity=".44" stroke-dasharray="2 4"/><rect x="'+tagLeft+'" y="0" width="'+tagWidth+'" height="25" rx="8" fill="#eee8ff"/><text class="stampLabel" x="'+(tagLeft+tagWidth/2)+'" y="17" fill="#5122b8" text-anchor="middle">'+label+'</text></g>';
- out+='<circle cx="'+ax+'" cy="'+ay+'" r="4.5" stroke="var(--measured)" stroke-width="2.6" fill="white"/>';
+ if(inferredClose(anchor))out+='<path class="inferredMark" transform="translate('+ax+' '+ay+')" d="M0 -6L6 0 0 6 -6 0Z"/>';
+ else out+='<circle cx="'+ax+'" cy="'+ay+'" r="4.5" stroke="var(--measured)" stroke-width="2.6" fill="var(--surface)"/>';
  const toneNow=reported?'var(--measured)':'var(--projected)';
  out+='<path id="needle" stroke="'+toneNow+'" stroke-dasharray="3 4" opacity=".5"/><circle id="halo" r="11" fill="'+toneNow+'" opacity=".15"/><circle id="point" r="5.5" fill="'+toneNow+'" stroke="white" stroke-width="2"/><path id="cursor" stroke="#534a66" opacity="0"/><circle id="tracePoint" r="5" fill="#21172f" stroke="white" stroke-width="2" opacity="0"/>';
  out+='<circle id="priorPointMark" r="4.5" fill="var(--prior)" opacity="0" stroke="white" stroke-width="2"/><g id="inspectTag"><rect width="84" height="25" rx="8" fill="var(--ink)"/><text id="inspectTime" class="stampLabel" x="42" y="17" text-anchor="middle"></text></g>';
@@ -991,6 +996,9 @@ function positionNow(t,n){
 // start of curve, an MTD-inferred close or an extrapolated value as a match.
 function readComparison(time){
  const points=measuredPoints(selectedDay);
+ $('reportSteps').hidden=points.length<2;
+ $('prevReading').disabled=!points.length||time<=points[0][0];
+ $('nextReading').disabled=!points.length||time>=points.at(-1)[0];
  const inferred=time===anchor.t&&inferredClose(anchor),future=time>anchor.t;
  const current=inferred?anchor.count:future?project(anchor,time).count:observedAt(points,time);
  const actual=!future&&!inferred&&points.some(p=>p[0]===time);
@@ -1096,8 +1104,24 @@ plot.addEventListener('pointermove',inspectPoint);
 plot.addEventListener('pointerdown',inspectPoint);
 plot.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hideTip()});
 plot.addEventListener('pointercancel',hideTip);
-plot.addEventListener('blur',hideTip);
-document.addEventListener('pointerdown',e=>{if(hover!==null&&!plot.contains(e.target))hideTip()});
+const reportSteps=$('reportSteps');
+plot.addEventListener('blur',e=>{if(!reportSteps.contains(e.relatedTarget))hideTip()});
+document.addEventListener('pointerdown',e=>{
+ if(hover!==null&&!plot.contains(e.target)&&!reportSteps.contains(e.target))hideTip();
+});
+// Use only measured timestamps. Keyboard arrows on the plot also inspect hours and estimates.
+for(const [id,back] of [['prevReading',true],['nextReading',false]]){
+ $(id).onclick=()=>{
+   if(!anchor||!coord)return;
+   const points=measuredPoints(selectedDay),from=hover??anchor.t;
+   const next=back?points.findLast(([time])=>time<from):points.find(([time])=>time>from);
+   if(!next)return;
+   showTip(next[0]);
+   if($(id).disabled)$(back?'nextReading':'prevReading').focus({preventScroll:true});
+   writeText('readingAnnouncement',$('tip').getAttribute('aria-label'));
+ };
+}
+reportSteps.onkeydown=e=>{if(e.key==='Escape')hideTip()};
 plot.addEventListener('focus',()=>{if(anchor&&coord&&hover===null)showTip(anchor.t)});
 plot.addEventListener('keydown',e=>{
  if(!anchor)return;
@@ -1600,8 +1624,13 @@ function showWeeks(){
  if(focusedWeek!=null)$('weekly').children[Number(focusedWeek)]?.focus({preventScroll:true});
 }
 function shiftWeek(i){selectedWeek=Math.max(0,Math.min(5,i));showPlanRows()}
-$('weekPrev').onclick=()=>shiftWeek(selectedWeek-1);
-$('weekNext').onclick=()=>shiftWeek(selectedWeek+1);
+for(const [id,step] of [['weekPrev',-1],['weekNext',1]]){
+ $(id).onclick=()=>{
+   shiftWeek(selectedWeek+step);
+   if($(id).disabled)$(step<0?'weekNext':'weekPrev').focus({preventScroll:true});
+   writeText('weekAnnouncement',$('weekHeading').textContent);
+ };
+}
 $('weekly').onclick=e=>{const b=e.target.closest('[data-week]');if(b){shiftWeek(+b.dataset.week);$('weekDetails').scrollIntoView?.({block:'nearest'})}};
 function adjustmentLabel(gap){
  return gap<0?'Reduced':gap>0?'Increased':'Unchanged';
@@ -2029,6 +2058,8 @@ function inspectSession(h,remember=true){
  const note=sessionNotes.get(h);
  const state=r?(r.fromCsv?'CSV':'Report'):note?'Comparison only':h>=sessionThrough?'Not due yet':'No session report';
  const count=r?fmt(r.sessions)+' sessions':note?fmt(note)+' sessions':'—';
+ $('prevSession').disabled=h===0;
+ $('nextSession').disabled=h===23;
  writeText('sessionTime',intervalLabel(h)+' IST');
  writeText('sessionValue',count);
  writeText('sessionSource',state);
@@ -2045,6 +2076,15 @@ function pointSession(e){
  if(bounds.width>0)inspectSession(Math.max(0,Math.min(23,Math.floor((e.clientX-bounds.left)/bounds.width*24))));
 }
 sessionBars.addEventListener('click',pointSession);
+for(const [id,step] of [['prevSession',-1],['nextSession',1]]){
+ $(id).onclick=()=>{
+   const next=Number(sessionBars.getAttribute('aria-valuenow'))+step;
+   if(next<0||next>23)return;
+   inspectSession(next);
+   if($(id).disabled)$(step<0?'nextSession':'prevSession').focus({preventScroll:true});
+   writeText('sessionAnnouncement',sessionBars.getAttribute('aria-valuetext'));
+ };
+}
 sessionBars.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pointSession(e)});
 sessionBars.addEventListener('keydown',e=>{
  const h=Number(sessionBars.getAttribute('aria-valuenow'));
@@ -2093,11 +2133,14 @@ function setMeasure(i,title,value,detail,style=''){
 function drawMetrics(){
  const data=observations(),[pt,pc]=data.at(-2)||[0,0],mins=(anchor.t-pt)/60;
  const added=anchor.count-pc,perHour=mins>0?Math.round(added*60/mins):null;
- const old=inferredClose(anchor)?null:atPrior(anchor.t),vs=anchor.count-old;
+ // The chart can preview a nearby reading. Only matched reports support a delta.
+ const old=inferredClose(anchor)?null:priorLine.find(([t])=>t===anchor.t)?.[1];
+ const vs=old==null?null:anchor.count-old,cutoff=anchor.t===86400?'midnight':timeLabel(anchor.t);
  const diff=anchor.count-goal;
  setMeasure(0,'Since '+(pt?timeLabel(pt):'midnight'),'+'+fmt(added),mins+' min to '+(anchor.t===86400?'midnight':timeLabel(anchor.t)));
  setMeasure(1,pt?'Opens per hour':'Average per hour',perHour===null?'—':fmt(perHour),mins?(pt?'Based on last '+mins+' min':'Since midnight'):'Awaiting next report');
- setMeasure(2,'vs '+shortDate(priorDay)+(!old||priorLine.some(([t])=>t===anchor.t)?'':' (est.)'),old?delta(100*vs/old):'—',old?(vs>0?'+':'')+fmt(vs)+(priorLine.some(([t])=>t===anchor.t)?' at the same time':' vs estimated count'):'No comparison yet',old?tone(vs):'');
+ setMeasure(2,'vs '+shortDate(priorDay),old>0?delta(100*vs/old):'—',
+   vs===null?'No report at '+cutoff:(vs>0?'+':'')+fmt(vs)+' at '+cutoff,vs===null?'':tone(vs));
  if(!goal)setMeasure(3,'Period goal','Covered','No more opens required');
  else if(anchor.t===86400||diff>=0)setMeasure(3,diff===0?'On target':diff>0?'Above target':'Below target',fmt(Math.abs(diff)),anchor.t===86400?'At close':'At last report',tone(diff));
  else setMeasure(3,now()===86400?'Pace needed at report':'Needed per hour',fmt(Math.ceil(-diff*3600/(86400-anchor.t))),'From '+timeLabel(anchor.t)+' to midnight');
@@ -2124,14 +2167,17 @@ function emptyOverview(){
  const plan=buildCampaign(selectedDay,null,false,1,showingAdjusted()&&wholePeriod),today=plan.rows[selectedDay];
  const dailyTarget=targetOf(today),adjusted=dailyTarget!==today.original;
  $('miniDec').textContent=goalPct(plan.decObserved,monthGoal);
- $('miniCamp').textContent=goalPct(plan.observed,campaignGoal);
- $('miniCampGoal').textContent='of '+cr(campaignGoal)+' working plan';
+ $('miniCamp').textContent=goalPct(plan.observed,planningCheckpoint);
+ $('miniCampGoal').textContent='of 8 Cr planning goal';
+ for(const [id,value,target] of [['miniDec',plan.decObserved,monthGoal],['miniCamp',plan.observed,planningCheckpoint]]){
+   $(id).parentElement.style.setProperty('--share',Math.min(100,100*value/target)+'%');
+ }
  $('dayTargets').title='Compare reported progress through '+s;
  $('todayLabel').textContent=shortDate(selectedDay)+' · '+(adjusted?adjustmentLabel(today.adjusted-today.original)+' goal':selectedDay>31?'Working goal':'Daily target');
  $('ticker').classList.toggle('wide',fmt(dailyTarget).length>9);$('ticker').textContent=fmt(dailyTarget);
  $('ticker').setAttribute('aria-label',fmt(dailyTarget)+' target opens for '+shortDate(selectedDay));
  $('clock').textContent='IST';
- $('last').textContent=adjusted?('Original '+lakhs(today.original)+' · '+goalChange(today.adjusted-today.original).replace(/^./,c=>c.toLowerCase())+' through '+shortDate(plan.confirmedThrough)):'First report pending · India time';
+ $('last').textContent=adjusted?('Original '+lakhs(today.original)+' · '+goalChange(today.adjusted-today.original).replace(/^./,c=>c.toLowerCase())+' through '+shortDate(plan.confirmedThrough)):'Reports through '+s;
  $('closeTitle').textContent=shortDate(selectedDay)+' · Daily estimate';
  $('close').textContent=lakhs(today.forecast);
  $('margin').removeAttribute('data-tone');$('margin').textContent='Based on closed days. Hourly outlook from 8 AM.';
@@ -2242,14 +2288,15 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
  root.id='shareRoot';
  root.innerHTML=`<button id="shareToggle" type="button" aria-label="Share" aria-controls="shareList" aria-expanded="false" title="Share or download">
  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 11H4v9h16v-9h-1"/></svg><span>Share</span></button>
- <div id="shareList" hidden role="group" aria-label="Share and download">
+ <div id="shareList" hidden role="group" aria-labelledby="shareHeading">
+ <div id="shareHeading"></div>
+ <p id="sharePreview" class="mini" hidden></p>
  <button type="button" id="copyReport"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1M11 12h6m-6 4h4"/></svg>Copy summary</button>
  <button type="button" id="copyAddress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 2-2a5 5 0 0 1 7 7l-2 2M7 10l-2 2a5 5 0 0 0 7 7l2-2m-6-1 8-8"/></svg>Copy link</button>
  <button type="button" id="shareWidget"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 10h18M10 10v11"/></svg>Widget options</button>
  <button type="button" id="campaignCsv" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>Campaign CSV</button>
  <button type="button" id="exportCsv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m4-4-4 4-4-4M4 16v4h16v-4"/></svg>App opens CSV</button>
  <button type="button" id="sessionCsv" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>Sessions CSV</button>
- <p id="sharePreview" class="mini" hidden>Summary and CSV include the preview. Links open with original goals.</p>
  </div>`;
  $('focus').before(root);
  const toggle=$('shareToggle'),list=$('shareList');
@@ -2260,7 +2307,17 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
      $('campaignCsv').hidden=!campaignView();
      $('exportCsv').hidden=campaignView()||!anchor;
      $('sessionCsv').hidden=campaignView()||!sessionRows().length;
-     $('sharePreview').hidden=!sharingPreview();
+     const campaign=campaignView(),personal=!campaign&&anchor&&!showingAdjusted()&&goal!==plannedCount(selectedDay);
+     const heading=!campaign?'App opens · '+shortDate(selectedDay):
+       document.body.classList.contains('nerd')?'Campaign · '+spanDates(...weekRanges[selectedWeek]):
+       'Campaign · as of '+shortDate(selectedDay);
+     writeText('shareHeading',heading);
+     const note=sharingPreview()?'Summary and CSV include the preview. Links open with original goals.':
+       personal?'The summary uses the original plan. Your personal goal stays on this device.':
+       showingAdjusted()?'Links open with original goals.':'';
+     writeText('sharePreview',note);
+     $('sharePreview').hidden=!note;
+     for(const id of ['copyReport','copyAddress'])$(id).setAttribute('aria-describedby',note?'shareHeading sharePreview':'shareHeading');
    }
    list.hidden=!show;toggle.setAttribute('aria-expanded',String(show));
    if(refocus)toggle.focus();
@@ -2508,14 +2565,20 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
    const campaign=!$('decPage').hidden;
    switchMode(true,true);
    if(campaign){$('weekTitle').focus({preventScroll:true});$('weekPanel').scrollIntoView?.({block:'start'})}
-   else if(anchor){$('hourPanel').scrollIntoView?.({block:'nearest'});$('showLog').focus({preventScroll:true})}
+   else if(anchor){
+     $('hourPanel').scrollIntoView?.({block:'start'});
+     $($('showLog').hidden?'hourLabel':'showLog').focus({preventScroll:true});
+   }
    else if($('jumpBack').textContent){$('jumpBack').focus({preventScroll:true});$('emptyDay').scrollIntoView?.({block:'nearest'})}
  };
  switchMode(deepLink||preferred==='nerd');
 })();
 function updateDepthHint(){
  if(!$('depthText'))return;
- $('depthText').textContent=!$('decPage').hidden?'Weekly totals, daily plans and calendar':anchor?'Pace, hourly forecasts and sessions':'Previous reports and hourly trends';
+ const sessions=anchor&&sessionRows().length?' and hourly sessions':'';
+ $('depthText').textContent=!$('decPage').hidden?'Weekly totals, daily plans and calendar':
+   !anchor?'Review earlier reports':!projectionTimes().length?'Report history'+sessions:
+   oldForecast()?'Report history and past forecasts':sessions?'Hourly forecasts and sessions':'Hourly forecasts';
 }
 
 // The opener owns the only snapshot, clock and refresh loop. The compact surface
@@ -2939,13 +3002,13 @@ function explainNumber(node){
    return result;
  }
  if(key==='goal')return ['Daily goal',!goal?'The remaining goal is covered.':!anchor?'Waiting for the first report.':fmt(anchor.count)+(inferredClose(anchor)?' inferred':' reported')+' ÷ '+fmt(goal)+' goal = '+goalPct(anchor.count,goal,1)+'. The ring shows progress at the report time. It excludes the live estimate and fills up to 100%.',showingAdjusted()?'The outstanding goal is split across open dates in proportion to their original goals.':'A personal goal changes this comparison only. The estimated crossing time uses the forecast curve.'];
- if(key==='chart')return ['Comparing opens','The chart opens at the newest report. We compare only reports at the same IST time and divide the difference by the previous day’s count.','≈ means estimated. A gap over 2½ hours breaks the line. '+(hasForecast(anchor)?'The dashed line uses '+shortDate(referenceDay)+' pace from the '+timeLabel(anchor.t)+' IST report. ':'')+'The grey line shows the previous day. Tap, hover or use the arrow keys to inspect.'];
+ if(key==='chart')return ['Comparing opens','The chart opens at the newest report. We compare only reports at the same IST time and divide the difference by the previous day’s count.','≈ means estimated. A gap over 2½ hours breaks the line. '+(hasForecast(anchor)?'The dashed line uses '+shortDate(referenceDay)+' pace from the '+timeLabel(anchor.t)+' IST report. ':'')+'The grey line shows the previous day. Tap or hover for any hour. The report arrows step through recorded counts only.'];
  if(key==='hours')return ['Hourly totals','Added is the change in cumulative daily opens since the previous row. The first forecast interval begins at the last report, so it may be shorter than an hour.','Past forecasts stay estimates. A later report replaces the forecast for that time.'];
  if(key==='sessions')return ['Session changes','Percent changes use the comparison counts supplied with that report. They can differ from earlier readings. CSV-only hours have no supplied comparisons. Sessions are separate from daily unique opens.'];
  if(key.startsWith('metric'))return ['At the last report',inferredClose(anchor)?'The daily close was inferred from MTD. A real close is needed for a pace comparison.':[
    'Latest cumulative count minus the previous count on this date. This counts new daily users over the displayed interval.',
    'New daily users divided by elapsed minutes, then multiplied by 60. This is a rate, even when the interval is shorter than an hour.',
-   'The difference divided by yesterday’s count at the same time. We estimate between nearby readings and leave long gaps blank.',
+   'We compare reports at the exact same time in IST. The change is the difference divided by the previous day’s count. A dash means there is no matching report or the prior count was zero.',
    'Before target, divide opens still needed by the hours left at the report. Once reached or closed, compare total opens with the goal.'
  ][Number(key.at(-1))]];
  if(key==='progress')return ['Reported progress','The first two percentages compare opens with the 7.25 Cr and 8 Cr goals. The 7.25 Cr December milestone is part of the campaign. After 31 Dec, January adds its own MTD once.','8 Cr is the planning checkpoint. The working plan adds January’s daily allocations to December. Projections are excluded from progress.'];
