@@ -636,9 +636,16 @@ function renderForecastContext(){
  $('forecastStamp').hidden=!stale;
  if(!forecast)return;
  const line=(stale?'<b>'+(overdue()?'Forecast paused':'Day ended')+' · </b>':'')+at+' report';
- const remaining=project(anchor,86400).close;
- const futureAvg=remaining!==null&&!stale&&version>=0&&$('shared').dataset.level!=='warn'?(remaining-anchor.count)/(86400-anchor.t):null;
- $('forecastContext').innerHTML=line+' · '+(futureAvg===null?'Forecast uses ':'Est. '+perSec(futureAvg).replace('<','&lt;')+' opens/sec to midnight using ')+shortDate(referenceDay)+' pace';
+ const basis=shortDate(referenceDay)+' pattern';
+ const pace=secondPace(goal);
+ const projected=expectedPace(pace);
+ // Keep an old forecast clearly dated and avoid comparing a stale pace.
+ let note=line+' · Forecast uses the '+basis;
+ if(projected!==null&&pace.recent!==null&&pace.left&&perSec(pace.recent)!==perSec(pace.needed)&&perSec(projected)!==perSec(pace.needed)){
+   if(pace.recent>pace.needed&&projected<pace.needed)note=at+' forecast · Recent pace beats the required rate. The '+basis+' suggests a slower finish.';
+   if(pace.recent<pace.needed&&projected>pace.needed)note=at+' forecast · Recent pace is below the required rate. The '+basis+' suggests a pickup.';
+ }
+ $('forecastContext').innerHTML=note;
  $('forecastStamp').innerHTML='<b>Past estimates</b> · Based on the '+at+' report.';
 }
 function hours(t){
@@ -705,23 +712,41 @@ function secondPace(target){
  return {recent,elapsed,added,from:start?.[0],needed:left/seconds,seconds,left};
 }
 const perSec=n=>n===null?'—':n>0&&n<.005?'<0.01':n.toFixed(2);
+// All three rates share one cutoff. Forecast is an average over the
+// remaining day, independent of the animated count and personal goal.
+function expectedPace(data){
+ if(!data||!hasForecast(anchor))return null;
+ const close=project(anchor,86400).close;
+ return Number.isSafeInteger(close)&&close>=anchor.count?(close-anchor.count)/data.seconds:null;
+}
 function paintPace(){
  const data=secondPace(goal);
  $('ratePath').hidden=!data;
  if(!data)return;
  const {recent,needed,from,elapsed,left}=data;
- const setRate=(id,number)=>{
+ const expected=expectedPace(data);
+ const scale=Math.max(recent??0,expected??0,needed);
+ const setRate=(id,bar,number)=>{
    const unit=document.createElement('span');
    unit.textContent=' opens/sec';
    $(id).replaceChildren(perSec(number));
    if(number!==null)$(id).append(unit);
+   $(bar).style.width=(scale?100*number/scale:0)+'%';
+   $(bar).parentElement.hidden=number===null;
  };
- setRate('recentRate',recent);
+ setRate('recentRate','recentBar',recent);
+ setRate('expectedRate','expectedBar',expected);
+ setRate('ratePace','neededBar',left?needed:null);
+ $('expectedRow').hidden=expected===null;
+ $('ratePath').classList.toggle('withGoal',!!left);
+ $('ratePath').style.setProperty('--needed', (scale?100*needed/scale:0)+'%');
  const clock=timeLabel(anchor.t);
- writeText('rateFrom',recent===null?(elapsed>5400?'Over 90 min apart':'Needs two reports'):timeLabel(from)+' – '+clock);
- writeText('needLabel',left?'Pace needed':'Target status');
- if(left)setRate('ratePace',needed);
- else writeText('ratePace',goal?'Reached':'Covered');
+ writeText('paceAsOf',clock+' IST report');
+ writeText('recentLabel',recent===null?'Recent':elapsed%60?'Recent':'Last '+elapsed/60+' min');
+ writeText('rateFrom',recent===null?(elapsed>5400?'Reports over 90 min apart':'Needs two reports'):timeLabel(from)+' – '+clock);
+ $('rateFrom').classList.toggle('missingRate',recent===null);
+ writeText('needLabel',left?'Needed':'Target');
+ if(!left)writeText('ratePace',goal?'Reached':'Covered');
  writeText('neededFrom',clock+(left?' – midnight':' report'));
 }
 function tick(force=false){
@@ -2796,9 +2821,12 @@ function explainNumber(node){
  if(key==='perSecond'){
    const data=secondPace(goal);
    if(!data)return;
-   const {recent,added,elapsed,needed,seconds,left}=data;
-   return ['Unique opens per second',recent===null?'For recent pace we need two readings from today, at most 90 minutes apart.':fmt(added)+' additional daily opens ÷ '+fmt(elapsed)+' seconds ≈ '+perSec(recent)+' per second. This is the average between the two reports.',
-    left?fmt(left)+' still needed at '+timeLabel(anchor.t)+' ÷ '+fmt(seconds)+' seconds until midnight ≈ '+perSec(needed)+' per second. This uses the last report. Forecast pace can differ as activity changes during the day.':'The goal was already covered at the last report.'];
+   const {recent,added,elapsed,needed,seconds,left,from}=data;
+   const expected=expectedPace(data);
+   const result=['Unique opens per second',recent===null?'Recent pace needs two reports within 90 minutes.':timeLabel(from)+' to '+timeLabel(anchor.t)+' IST · '+fmt(added)+' new daily opens ÷ '+fmt(elapsed)+' seconds ≈ '+perSec(recent)+'/sec.'];
+   if(expected!==null)result.push('Forecast · '+fmt(Math.round(expected*seconds))+' estimated additions ÷ '+fmt(seconds)+' seconds from the report to midnight ≈ '+perSec(expected)+'/sec.');
+   result.push(left?'Needed · '+fmt(left)+' opens left ÷ '+fmt(seconds)+' seconds until midnight ≈ '+perSec(needed)+'/sec. The tick marks this rate.':'The target was covered at the last report.');
+   return result;
  }
  if(key==='goal')return ['Daily goal',!goal?'The remaining goal is covered.':!anchor?'Waiting for the first report.':fmt(anchor.count)+(inferredClose(anchor)?' inferred':' reported')+' ÷ '+fmt(goal)+' goal = '+(100*anchor.count/goal).toFixed(1)+'%. Stripes show estimated progress beyond the last report. The marker shows the estimated finish when it falls short.',showingAdjusted()?'The outstanding goal is split across open dates in proportion to their original goals.':'A personal goal changes this comparison only. The estimated crossing time uses the forecast curve.'];
  if(key==='chart')return ['Comparing opens','Last match finds the latest time both days reported. We divide the difference by the prior day’s count. Times up to 15 minutes apart appear without a percentage.','≈ means estimated. A gap over 2½ hours breaks the line. '+(hasForecast(anchor)?'The dashed line uses '+shortDate(referenceDay)+' pace from the '+timeLabel(anchor.t)+' IST report. ':'')+'The grey line shows the previous day. Tap or hover to inspect.'];

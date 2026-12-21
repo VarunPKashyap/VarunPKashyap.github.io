@@ -2779,19 +2779,30 @@ body:not(.wall) .hero #activeTrack #goal{margin-left:0;font-weight:600}
 body:not(.wall) #activeTrack #targetLabel{column-gap:8px;row-gap:0}
 body:not(.wall) #activeTrack #progressCopy{column-gap:3px}
 body:not(.wall) #activeTrack #progressCopy #pct{letter-spacing:-.02em}
-/* Two rates with their own time windows, at the same report cutoff. */
-#ratePath{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.06fr);gap:14px;line-height:1.35;margin:21px 0 0;font-variant-numeric:tabular-nums}
-body.wall #ratePath{display:none}
-#ratePath .paceLabel,#ratePath small,#ratePath b span{font-size:.805rem;font-weight:460;letter-spacing:-.014em;color:var(--quiet)}
-#ratePath .paceLabel{display:flex;align-items:center;gap:4px;min-height:22px}
-#ratePath .paceIcon{color:var(--key);width:16px;height:16px;margin-right:2px}
-#ratePath .mathInfo{margin-left:0}
-#ratePath :is(b,small){display:block}
-#ratePath small{font-size:.765rem;text-wrap:pretty}
-#ratePath b{font-weight:640;font-size:clamp(1.15rem,5cqw,1.45rem);color:var(--ink);letter-spacing:-.035em;margin:2px 0}
-#ratePath b span{font-size:.795rem;letter-spacing:-.02em}
-#dayBoard .hero #ratePath #recentRate{color:var(--key)}
-#ratePath b span{white-space:nowrap}
+/* Zero-based comparison. Use the same position for the required pace on every row. */
+#ratePath{order:4;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:7px 16px;line-height:1.35;margin:17px 0 0;padding-top:15px;border-top:1px solid var(--hair);font-variant-numeric:tabular-nums;font-size:.82rem;color:var(--quiet);letter-spacing:-.014em}
+body.wall #ratePath,#dayBoard:has(#hourPage.noData) #ratePath{display:none}
+#ratePath .paceHead{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:3px 10px;flex-wrap:wrap;margin-bottom:3px}
+#ratePath .paceHead h3{display:flex;align-items:center;font-size:.9rem;color:var(--ink);letter-spacing:-.02em;line-height:1.4;font-weight:610;margin:0}
+#paceAsOf{font-size:.78rem}
+#ratePath .paceRow{display:contents}
+#ratePath .paceRail{display:block;height:5px;border-radius:3px;background:var(--slab);position:relative}
+#ratePath .paceRail i{display:block;height:100%;border-radius:3px;background:var(--brand)}
+#ratePath #expectedBar{background:repeating-linear-gradient(115deg,var(--bonus) 0 3px,transparent 3px 4.5px)}
+#ratePath #neededBar{background:var(--quiet)}
+#ratePath.withGoal .paceRail:after{content:"";position:absolute;left:var(--needed);height:11px;width:1.5px;top:-3px;transform:translateX(-50%);background:var(--ink);box-shadow:0 0 0 1px var(--canvas);border-radius:1px}
+#ratePath b{grid-column:3;text-align:right;color:var(--ink);font-size:.96rem;font-weight:620;letter-spacing:-.02em;white-space:nowrap}
+#ratePath small:not(.missingRate),#ratePath b span{position:absolute;white-space:nowrap;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#ratePath .missingRate{font-size:.76rem;grid-column:2;grid-row:2;text-align:center}
+#dayBoard .hero .side #margin[data-tone]:not([data-tone=""]){font-weight:590}
+@media(min-width:681px) and (max-width:920px){#ratePath{grid-column:1/-1}}
+@container(max-width:385px){
+ #ratePath{gap:6px 12px;margin-top:12px;padding-top:12px;font-size:.8rem}
+ #ratePath .paceHead h3{font-size:.84rem}
+ #paceAsOf{font-size:.735rem}
+ #ratePath b{font-size:.91rem}
+}
+@container(max-width:292px){#ratePath{column-gap:8px}#paceAsOf{font-size:.69rem}}
 #sessionReconciled{margin:5px 0 14px;line-height:1.55;font-size:.813rem;color:var(--quiet)}
 #dayBoard #opensChart #chartGaps:not([hidden]){height:auto;width:auto;position:static;overflow:visible;clip-path:none}
 #dayBoard #opensChart #chartGaps strong:before{display:inline-block;content:"";width:11px;height:11px;border-inline:1px dashed var(--quiet);vertical-align:-1px;margin-right:9px;background:color-mix(in srgb,var(--quiet) 9%,transparent)}
@@ -2803,22 +2814,10 @@ html[data-theme] body:not(.wall) #dayBoard .hero #barParent:not(.single) #bar{
  background:repeating-linear-gradient(120deg,transparent 0 2.5px,var(--canvas) 2.5px 4px),color-mix(in srgb,var(--brand) 63%,var(--canvas))
 }
 html[data-theme] body:not(.wall) #dayBoard .hero #barParent.forecastMark:after{height:14px;top:-3px;background:var(--ink)}
-@media(min-width:921px){
- body:not(.wall) #dayBoard:not(:has(.noData)) .hero:has(#ratePath:not([hidden])) .side{margin-top:20px;padding-top:20px}
- body:not(.wall) #dayBoard .hero:has(#ratePath:not([hidden])) #activeTrack{margin-top:23px}
+body:not(.wall) #dayBoard .hero:has(#ratePath:not([hidden])) #activeTrack{margin-top:18px}
+@media(min-width:921px),(max-width:680px){
+ body:not(.wall) #dayBoard .hero:has(#ratePath:not([hidden])) .side{margin-top:20px;padding-top:17px}
 }
-@container(max-width:385px){
- #ratePath{gap:10px;margin-top:16px}
- #ratePath b span,#ratePath .paceLabel{font-size:.756rem}
- #ratePath small{font-size:.708rem;letter-spacing:-.026em}
- #ratePath .paceIcon{display:none}
-}
-@container(max-width:292px){
- #ratePath b span{font-size:.7rem}
- #ratePath small{font-size:.677rem;letter-spacing:-.035em}
- #ratePath .paceLabel{font-size:.735rem}
-}
-
 
 #gapContext,.sessionCoverNote,#csvBody p,#sessionDetail .mini{color:var(--quiet);font-size:.835rem;line-height:1.55;margin:0;max-width:none;text-wrap:pretty}
 #gapContext{margin:8px 0 14px}
