@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=dial1">
+<link rel="stylesheet" href="ticker.css?v=review12">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -72,7 +72,7 @@
 <div class="metric-grid">
 <div data-explain="daily" class="reading">
 <div class="stamp"><span id="wallTitle" hidden><img src="/district-eoy-ticker/district.webp" alt="District" width="1433" height="399">EOY Ticker · <span id="wallDate">18 Dec 2026</span></span><span id="staticState" hidden></span><div id="modes" class="switch" role="group" aria-label="Count to display"><button type="button" id="modeEst" aria-pressed="true"><span class="dot"></span><span id="state">Estimate</span></button><button type="button" id="modeRep" aria-pressed="false">Reported</button></div><span class="clock" id="clock"></span></div>
-<p id="syncWarning" hidden></p><h1><span id="todayLabel">Daily unique app opens</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily opens"></button></h1>
+<p id="syncWarning" hidden></p><h1><span id="todayLabel" tabindex="-1">Daily unique app opens</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily opens"></button></h1>
 <div id="ticker" role="img" aria-live="off" aria-label="Loading count"></div>
 <div class="run"><span id="speed"><svg viewBox="0 0 24 24" class="icon"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span id="rate"></span></span><span id="last"></span>
  <button type="button" id="reviewGaps" hidden aria-controls="gapReview"><span id="gapLink"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
@@ -111,10 +111,6 @@
 <section class="panel" id="metrics" aria-label="Pace at last report"><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div></section>
 <section data-explain="chart" class="panel" id="opensChart">
 <div class="row trendHead"><h2>Hourly trend<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain chart and estimates"></button></h2>
- <div id="matchSwitch" role="group" aria-label="Compare daily unique opens" hidden>
-  <button id="latestPoint" type="button" aria-pressed="true">Latest</button>
-  <button id="lastMatch" type="button" aria-pressed="false" aria-description="Show the last time both days recorded a report">Last match</button>
- </div>
 </div>
 <div id="comparison">
  <div id="tip" role="group">
@@ -123,7 +119,6 @@
   <div class="compareCell"><span id="compareLabel"></span><strong id="compareValue"></strong></div>
   <p><b id="compareType" hidden></b><span id="compareNote"></span></p>
  </div>
- <span id="compareAnnouncement" class="planContext" role="status" aria-atomic="true"></span>
 </div>
 <p id="forecastContext" hidden></p>
 <div class="legend"><span class="key" id="chartDate">18 Dec</span><span class="key pred" id="chartPred">Forecast</span><span class="key yes" id="chartPrev">17 Dec</span><span id="goalTrace" class="key planKey">Target</span></div>
@@ -224,15 +219,15 @@
       <div id="volumeBars" tabindex="0" role="slider" aria-label="Daily campaign opens. Use arrow keys to inspect each day." aria-valuemin="1" aria-valuemax="41" aria-valuenow="1"></div>
       <div class="volumeDates" aria-hidden="true"><span>1 Dec</span><span>7</span><span>14</span><span>21</span><span>28</span><span>4 Jan</span><span>10</span></div>
     </div>
-    <div id="volumeReadout"><strong id="volumeDate"></strong><span id="volumeData"></span><span id="volumeTarget"></span><span id="volumeGap"></span></div>
-    <p id="volumeNote"></p>
+    <div id="volumeReadout"><div id="volumeBrowse"><button type="button" id="volumePrev" aria-label="Previous campaign day" aria-controls="volumeBars"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button><strong id="volumeDate"></strong><button type="button" id="volumeNext" aria-label="Next campaign day" aria-controls="volumeBars"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button></div><span id="volumeData"></span><span id="volumeTarget"></span><span id="volumeGap"></span></div>
+    <span id="volumeAnnouncement" class="planContext" role="status" aria-atomic="true"></span><p id="volumeNote"></p>
   </section>
   <section data-explain="finish" class="paper panel campPanel" aria-labelledby="pathTitle">
     <div class="row flexLine"><h2><span id="pathTitle">Projected finish</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain projected finish"></button></h2>
       <select id="scenario" aria-label="Forecast scenario"><option value="1">Base forecast</option><option value="0.9">10% lower demand</option><option value="1.1">10% higher demand</option></select></div>
     <div class="forecastGrid">
       <div><span id="decCheckpoint"></span><strong id="decPrediction"></strong><small id="decGap"></small></div>
-      <div><span id="monthCloseLabel">10 Jan forecast</span><strong id="monthClose"></strong><small id="campGap"></small></div>
+      <div><span id="monthCloseLabel">10 Jan forecast</span><strong id="monthClose"></strong><small id="campGap"></small><small id="workingGap"></small></div>
     </div>
     <div class="nextMove">
       <div><span id="neededLabel"></span> <strong id="needed"></strong><small id="crossNote"></small></div>
@@ -360,7 +355,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=dial1"></script>
+<script src="ticker.js?v=review12"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

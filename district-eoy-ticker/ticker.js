@@ -120,7 +120,15 @@ function previousGap(d){
  }
  return d-1;
 }
-$('seeMtd').onclick=()=>{$('mathDetails').open=!!anchor;selectTab($('tabDec'));if($('decPage').scrollIntoView)$('decPage').scrollIntoView({block:'start'})};
+$('seeMtd').onclick=()=>{
+ const details=$('mathDetails');
+ details.open=!!anchor;
+ selectTab($('tabDec'));
+ const summary=details.querySelector('summary');
+ summary.setAttribute('aria-describedby','mtdMath');
+ summary.focus({preventScroll:true});
+ details.scrollIntoView?.({block:'center'});
+};
 const sourcedMtd=r=>Number.isSafeInteger(r?.reportedMtd)?r.reportedMtd:r?.mtd;
 const showsMath=r=>!!r&&(morning(r.t)||r.source==='daily'||r.source==='corrected'||r.mtd!==null);
 function closeAction(pending){
@@ -130,7 +138,7 @@ function closeAction(pending){
  if(!pending)return;
  const gap=previousGap(selectedDay);
  $('addClose').textContent='Enter '+shortDate(gap)+' close';
- $('addClose').onclick=()=>{goDay(gap);$('edit').click()};
+ $('addClose').onclick=()=>{goDay(gap);openEditor(true)};
 }
 function valid(a){
  return !!a&&[dayOf(a),a.t,a.count].every(Number.isSafeInteger)&&dayOf(a)>=18&&dayOf(a)<=41&&
@@ -539,7 +547,7 @@ function setupDay(reset=true){
  $('modes').hidden=!hasForecast(anchor);
  $('staticState').hidden=!!hasForecast(anchor);
  $('staticState').textContent=!anchor?'Awaiting first report':anchor.t===86400?'Final':'Reported';
- if(reset){activeDay=selectedDay;reported=selectedDay<calendarToday();prev='';}
+ if(reset){activeDay=selectedDay;reported=selectedDay<calendarToday()||selectedDay===reportedDay;prev='';}
  if(!hasForecast(anchor)||overdue())reported=true;
  if(overdue()){
    $('modes').hidden=true;$('staticState').hidden=false;
@@ -554,9 +562,9 @@ function setupDay(reset=true){
  $('barParent').classList.toggle('hit',!!anchor&&anchor.count>=goal);
  $('close').classList.remove('positive');
  $('modeEst').setAttribute('aria-pressed',String(!reported));$('modeRep').setAttribute('aria-pressed',String(reported));
- hover=null;coord=null;matchSelected=false;commonCutoff=null;
- plot.classList.remove('inspecting');$('compareAnnouncement').textContent='';
- if(anchor)prepareComparison();
+ hover=null;coord=null;
+ plot.classList.remove('inspecting');
+ if(anchor)readComparison(anchor.t);
  const empty=!anchor&&$('tabHour').getAttribute('aria-selected')==='true';
  $('emptyDay').hidden=!empty;
  $('hourPage').classList.toggle('noData',!anchor);
@@ -566,10 +574,14 @@ function setupDay(reset=true){
   const back=allReports.filter(r=>dayOf(r)<selectedDay).at(-1);
   const prior=back?dayOf(back):18;
   $('jumpBack').textContent='View '+shortDate(prior);
-  $('jumpBack').onclick=()=>goDay(prior);
+  $('jumpBack').onclick=()=>viewReport(prior);
  }
  renderCalendar();updateDepthHint();
  lastTick=-1;tick(true);signal();
+}
+function viewReport(d){
+ goDay(d);
+ $('todayLabel').focus({preventScroll:true});
 }
 function goDay(d){
  if(!Number.isInteger(d)||d<18||d>Math.min(41,calendarToday()))return;
@@ -593,8 +605,10 @@ function notice(text){
  $('notice').textContent=text;$('notice').hidden=false;
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').hidden=true,3600);
 }
-let reported=false,prev='';
+let reported=false,prev='',reportedDay=null;
 function changeMode(showReported){
+ // A pause forces Reported temporarily. Remember only an explicit choice on this day.
+ if(selectedDay===calendarToday())reportedDay=showReported?selectedDay:null;
  reported=showReported;
  $('modeEst').setAttribute('aria-pressed',String(!reported));
  $('modeRep').setAttribute('aria-pressed',String(reported));
@@ -952,16 +966,6 @@ function positionNow(t,n){
 }
 // Compare actual readings at identical IST cutoffs. Never reuse the synthetic
 // start of curve, an MTD-inferred close or an extrapolated value as a match.
-let commonCutoff=null,matchSelected=false;
-function prepareComparison(){
- const times=new Set(priorLine.map(p=>p[0]));
- const shared=measuredPoints(selectedDay).findLast(([t])=>t>0&&t<=anchor.t&&times.has(t));
- commonCutoff=shared?.[0]??null;
- matchSelected=false;
- $('matchSwitch').hidden=commonCutoff===null||commonCutoff===anchor.t;
- $('lastMatch').title=commonCutoff===null?'No shared time yet':'Last time both days reported · '+timeLabel(commonCutoff)+' IST';
- readComparison(anchor.t);
-}
 function readComparison(time){
  const points=measuredPoints(selectedDay);
  const inferred=time===anchor.t&&inferredClose(anchor),future=time>anchor.t;
@@ -1000,7 +1004,7 @@ function readComparison(time){
  }else if(nearby){
    caption='Report times';
    value=Math.ceil((time-nearby[0])/60)+' min apart';
-   note=time===anchor.t&&commonCutoff!==null?'Last match compares both days at '+clock(commonCutoff)+' IST.':'No matching report at '+clock(time)+' IST.';
+   note='Reports are '+value+'.';
  }else if(!actual||prior!==null&&!previous){
    value='—';
    note='Only same-time reports qualify.';
@@ -1022,9 +1026,7 @@ function readComparison(time){
  $('compareDay').classList.toggle('prediction',future);
  $('compareCount').classList.toggle('prediction',future);
  $('compareType').hidden=!liveTime;
- const isDefault=time===anchor.t;
- $('latestPoint').setAttribute('aria-pressed',String(isDefault));
- $('lastMatch').setAttribute('aria-pressed',String(!isDefault&&time===commonCutoff));
+ $('compareValue').parentElement.hidden=!matched;
  const spoken=firstLabel+' IST, '+mode+' '+count(current)+'. '+secondLabel+', '+(prior===null?'no reading':priorEstimate?'estimated '+fmt(prior):fmt(prior))+
    '. '+(matched?caption+' '+value+'. ':'')+note;
  $('tip').setAttribute('aria-label',spoken);
@@ -1051,7 +1053,6 @@ function showTip(t){
  plot.setAttribute('aria-valuetext',spoken);
 }
 function hideTip(){
- if(matchSelected&&commonCutoff!==null&&coord){showTip(commonCutoff);return}
  hover=null;plot.classList.remove('inspecting');
  if(anchor&&coord&&$('needle')){
    for(const id of ['cursor','tracePoint','priorPointMark'])$(id).setAttribute('opacity','0');
@@ -1060,16 +1061,6 @@ function hideTip(){
    readComparison(anchor.t);
  }
 }
-function chooseComparison(matched){
- matchSelected=matched&&commonCutoff!==null;
- hideTip();
- $('compareAnnouncement').textContent=$('tip').getAttribute('aria-label')||'';
-}
-$('latestPoint').onclick=()=>chooseComparison(false);
-$('lastMatch').onclick=()=>chooseComparison(true);
-$('matchSwitch').addEventListener('keydown',e=>{
- if(e.key==='Escape'){$('latestPoint').focus();chooseComparison(false)}
-});
 function inspectPoint(e){
  if(!coord)return;
  const {left,right}=coord;
@@ -1083,10 +1074,11 @@ plot.addEventListener('pointerdown',inspectPoint);
 plot.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')hideTip()});
 plot.addEventListener('pointercancel',hideTip);
 plot.addEventListener('blur',hideTip);
-document.addEventListener('pointerdown',e=>{if(hover!==null&&!plot.contains(e.target)&&!$('matchSwitch').contains(e.target)){matchSelected=false;hideTip()}});
+document.addEventListener('pointerdown',e=>{if(hover!==null&&!plot.contains(e.target))hideTip()});
+plot.addEventListener('focus',()=>{if(anchor&&coord&&hover===null)showTip(anchor.t)});
 plot.addEventListener('keydown',e=>{
  if(!anchor)return;
- if(e.key==='Escape'){chooseComparison(false);return}
+ if(e.key==='Escape'){hideTip();return}
  if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
  e.preventDefault();
  const points=Array.from(new Set([...observations().map(p=>p[0]),...Array.from({length:25},(_,i)=>i*3600)])).sort((a,b)=>a-b);
@@ -1169,8 +1161,13 @@ async function checkReports(health=false){
  return changed+' · '+dateTitle(r)+state;
 }
 $('topRefresh').onclick=()=>$('refresh').click();
+let requestedDuringRead=false;
 $('refresh').onclick=async()=>{
- if(reading)return;
+ if(reading){
+   requestedDuringRead=true;
+   notice('Checking for new reports…');
+   return;
+ }
  $('topRefresh').disabled=$('refresh').disabled=true;
  try{notice(await checkReports())}finally{$('topRefresh').disabled=$('refresh').disabled=false}
 };
@@ -1209,6 +1206,10 @@ async function refreshShared(passive=false){
  }catch(_){readFailures++;syncState('Sync unavailable · last known figures',true);signal()}
  finally{
    reading=false;
+   if(requestedDuringRead){
+     requestedDuringRead=false;
+     notice($('shared').dataset.level==='warn'?'Could not refresh. Retrying automatically.':'Reports checked · '+summary());
+   }
    // Start-to-start timing keeps normal cadence even for a slow response.
    planPoll(stamp);updateOps();
    if(today!==calendarToday()&&!pollSuspended)refreshShared(true);
@@ -1526,12 +1527,15 @@ function renderResults(){
  else writeText('resultsNote','Paste the dated report with the All Cities row to compare opens against plan.');
 }
 function weekIndex(d){return weekRanges.findIndex(([a,b])=>a<=d&&d<=b)}
+function planCaption(){
+ return showingAdjusted()&&previewPlan&&book?.previewAllowed?'Preview · ':'';
+}
 function showPlanRows(){
  if(!book)return;
  const {rows,cut}=book,[a,b]=weekRanges[selectedWeek];
  const target=d=>targetOf(rows[d]);
  const comparing=showingAdjusted();
- const headers=['Date','Original',...(comparing?['Adjusted goal']:[]),'Reported','Finish','Campaign'];
+ const headers=['Date','Original',...(comparing?[planCaption()?'Preview goal':'Adjusted goal']:[]),'Reported','Finish','Campaign'];
  const annotate=r=>r.adjusted===r.original?r.source==='balance'?'Inferred':r.complete?'Closed':'Unchanged':goalChange(r.adjusted-r.original);
  const rowClass=r=>r.adjusted===r.original?'':r.adjusted<r.original?'up':'down';
  const padCell=(n,zero=false)=>n===null?'—':zero&&!n?'Met':lakhs(n);
@@ -1542,7 +1546,7 @@ function showPlanRows(){
  }
  writeText('weekHeading',spanDates(a,b));
  const weekTotal=sumRange(a,b,target),reported=sumRange(a,b,d=>rows[d].actual||0);
- writeText('weekTargetText', (adjustedView?adjustmentLabel(weekTotal-sumRange(a,b,plannedCount)):'Original')+' goal · '+(weekTotal?lakhs(weekTotal):'Covered')+(weekTotal&&reported?' · '+goalPct(reported,weekTotal)+' reported':''));
+ writeText('weekTargetText',planCaption()+(adjustedView?adjustmentLabel(weekTotal-sumRange(a,b,plannedCount)):'Original')+' goal · '+(weekTotal?lakhs(weekTotal):'Covered')+(weekTotal&&reported?' · '+goalPct(reported,weekTotal)+' reported':''));
  const closedRows=rows.slice(a,b+1).filter(x=>x.complete&&x.source!=='balance');
  const saved=closedRows.reduce((n,x)=>n+x.actual,0),matched=closedRows.reduce((n,x)=>n+x.original,0);
  $('weekConfirmed').hidden=!closedRows.length;
@@ -1552,6 +1556,7 @@ function showPlanRows(){
 }
 function showWeeks(){
  const {rows,cut}=book;
+ const focusedWeek=$('weekly').contains(document.activeElement)?document.activeElement.dataset.week:null;
  const scale=Math.max(1,...weekRanges.flatMap(([a,b])=>[sumRange(a,b,d=>targetOf(rows[d])),sumRange(a,b,d=>rows[d].actual||0),sumRange(a,b,d=>rows[d].forecast)]));
  const width=n=>(100*Math.max(0,n)/scale).toFixed(3)+'%';
  $('weekly').innerHTML=weekRanges.map(([a,b],idx)=>{
@@ -1564,9 +1569,11 @@ function showWeeks(){
    const lowered=deltaGoal<0;
    const note=deltaGoal?'<small class="'+(lowered?'up':'down')+'">'+adjustmentLabel(deltaGoal)+' '+lakhs(Math.abs(deltaGoal))+'</small>':'';
    const visual='<span class="weekViz" aria-hidden="true" style="--actual:'+width(tally)+';--finish:'+width(Math.max(pred,tally))+';--target:'+width(goal)+'"><i></i><b></b></span>';
-   return '<button type="button" data-explain="week" data-week="'+idx+'" aria-pressed="'+(selectedWeek===idx)+'"><span>'+spanDates(a,b)+'<small>'+(done?'Closed':b<cut||b===cut&&cut<calendarToday()?'Close pending':cut>=a&&cut<=b?'Current week':'Forecast')+'</small></span><span>'+(any?lakhs(tally):'—')+'</span><span>'+(goal?lakhs(goal):'Met')+note+'</span><span>'+(done?'':'<span class="estPrefix">Est. </span>')+lakhs(pred)+'<small class="'+tone(excess)+'">'+changeText(excess)+'</small></span>'+visual+'</button>';
+   const spoken=[spanDates(a,b),any?'Reported '+lakhs(tally):'No reports',planCaption()+'Goal '+(goal?lakhs(goal):'covered'),(done?'Final ':'Estimated finish ')+lakhs(pred),changeText(excess)].join(', ');
+   return '<button type="button" data-explain="week" data-week="'+idx+'" aria-label="'+spoken+'" aria-controls="weekDetails" aria-pressed="'+(selectedWeek===idx)+'"><span>'+spanDates(a,b)+'<small>'+(done?'Closed':b<cut||b===cut&&cut<calendarToday()?'Close pending':cut>=a&&cut<=b?'Current week':'Forecast')+'</small></span><span>'+(any?lakhs(tally):'—')+'</span><span>'+(goal?lakhs(goal):'Met')+note+'</span><span>'+(done?'':'<span class="estPrefix">Est. </span>')+lakhs(pred)+'<small class="'+tone(excess)+'">'+changeText(excess)+'</small></span>'+visual+'</button>';
  }).join('');
  showPlanRows();
+ if(focusedWeek!=null)$('weekly').children[Number(focusedWeek)]?.focus({preventScroll:true});
 }
 function shiftWeek(i){selectedWeek=Math.max(0,Math.min(5,i));showPlanRows()}
 $('weekPrev').onclick=()=>shiftWeek(selectedWeek-1);
@@ -1601,22 +1608,24 @@ function updateAdjustments(){
  const stamp=adjustmentThrough?changeText(surplus)+' through '+shortDate(adjustmentThrough):'Waiting for the first January close';
  writeText('carryTitle',period+' · '+status+' · '+stamp+(hasPreview?' · Preview':''));
  const pending=savedTo<cut-1?' Pending days retain their share.':'';
+ const warning=hasPreview&&oldForecast()?'Preview uses an earlier forecast. ':'';
  const why=gap?' ('+(gap<0?'−':'+')+(100*Math.abs(gap)/action.original).toFixed(1)+'%).':'.';
- writeText('carryCopy',complete?(hasPreview?'This preview uses the projected close. Saved goals stay unchanged.':'The final MTD for this period is confirmed.'):shortDate(next)+' · '+lakhs(action.original)+' → '+lakhs(action.adjusted)+'. '+goalChange(gap)+why+pending+($('periodBasis').disabled?' Campaign adjustment resumes after a verified December close.':''));
+ writeText('carryCopy',warning+(complete?(hasPreview?'This preview uses the projected close. Saved goals stay unchanged.':'The final MTD for this period is confirmed.'):shortDate(next)+' · '+lakhs(action.original)+' → '+lakhs(action.adjusted)+'. '+goalChange(gap)+why+pending+($('periodBasis').disabled?' Campaign adjustment resumes after a verified December close.':'')));
  $('carryTitle').className=surplus>0?'up':surplus<0?'down':'';
  writeText('modeCopy',(adjustedView?'Closed days keep their goals. ':'Select a week to compare daily goals. ')+(across?'The balance is spread once across open days through 10 Jan.':'Each month adjusts independently. January uses working goals.'));
 }
 function renderSupplyPlan(){
  writeText('janGoalText',cr(januaryGoal)+' · working plan');
- writeText('basisLine','1–10 Jan includes two full weekends. Matching weekdays from 1–14 Dec give '+lakhs(sumPlan(janReference))+' opens. We rounded to '+lakhs(januaryGoal)+' and split the total into half-lakh steps. The campaign goal adds this to December’s 7.25 Cr.');
+ writeText('basisLine','1–10 Jan includes two full weekends. Matching weekdays from 1–14 Dec give '+lakhs(sumPlan(janReference))+' opens. We rounded to '+lakhs(januaryGoal)+' and split the total into half-lakh steps. The '+cr(campaignGoal)+' working plan adds this to December’s 7.25 Cr. The campaign planning goal stays at 8 Cr.');
  if(!$('supplyBlocks').children.length){
    const phases=[[32,34,'New Year weekend','Dining, movie shows and events'],[35,38,'Back to work','Weekday demand and sale offers'],[39,41,'Second weekend','Movie shows, dining and final offers']];
-   $('supplyBlocks').innerHTML=phases.map(([a,b,title,sub])=>'<button type="button" data-block="'+a+'"><span>'+spanDates(a,b)+' · '+title+'</span><b>'+lakhs(sumRange(a,b,plannedCount))+'</b><small>'+sub+'</small></button>').join('');
+   $('supplyBlocks').innerHTML=phases.map(([a,b,title,sub])=>'<button type="button" data-block="'+a+'"><span>'+spanDates(a,b)+' · '+title+'</span><b>'+lakhs(sumRange(a,b,plannedCount))+'</b><small>'+sub+'</small><span class="weekRoute">View week<span> in Nerd</span> ↓</span></button>').join('');
  }
 }
 $('supplyBlocks').onclick=e=>{
  const target=e.target.closest('[data-block]');
  if(!target)return;
+ if(!document.body.classList.contains('nerd'))$('nerd').click();
  shiftWeek(weekIndex(+target.dataset.block));
  $('weekHeading').focus({preventScroll:true});
  $('weekDetails').scrollIntoView?.({block:'start'});
@@ -1631,7 +1640,7 @@ function monthRecord(d){
 function paintDay(d){
  const cell=monthCells[d],r=book?.rows[d];if(!cell||!r)return;
  const {title,label,state,figure,plan,gap,value}=monthRecord(d),projected=!r.complete||r.source==='balance';
- const text=[title,label,figure,(adjustedView?adjustmentLabel(r.adjusted-r.original)+' target ':'Target ')+plan,gap===null?'':delta(gap)].join(' · ');
+ const text=[title,label,figure,planCaption()+(adjustedView?adjustmentLabel(r.adjusted-r.original)+' target ':'Target ')+plan,gap===null?'':delta(gap)].join(' · ');
  cell.setAttribute('aria-label',text);
  cell.className='day'+(projected?' projection':'')+(d===book.cut?' todayCell':'');
  cell.style.setProperty('--heat',projected?'0%':(100*Math.min(.32,Math.max(.045,(value/1e5-14)/44))).toFixed(1)+'%');
@@ -1640,9 +1649,9 @@ function paintDay(d){
 function dayDetails(d){
  if(!book)return;
  const {title,label,figure,plan,gap}=monthRecord(d);
- $('dayDetail').innerHTML='<div id="monthDetailText"><strong>'+title+'</strong><span>'+label+' <b>'+figure+'</b></span><span>'+(adjustedView&&book.rows[d].adjusted!==book.rows[d].original?adjustmentLabel(book.rows[d].adjusted-book.rows[d].original)+' goal':d>31?'Working goal':'Goal')+' <b>'+plan+'</b></span>'+(gap===null?'':'<strong class="'+tone(gap)+'">'+delta(gap)+' vs goal</strong>')+'</div><button id="openDay" type="button"></button>';
+ $('dayDetail').innerHTML='<div id="monthDetailText"><strong>'+title+'</strong><span>'+label+' <b>'+figure+'</b></span><span>'+planCaption()+(adjustedView&&book.rows[d].adjusted!==book.rows[d].original?adjustmentLabel(book.rows[d].adjusted-book.rows[d].original)+' goal':d>31?'Working goal':'Goal')+' <b>'+plan+'</b></span>'+(gap===null?'':'<strong class="'+tone(gap)+'">'+delta(gap)+' vs goal</strong>')+'</div><button id="openDay" type="button"></button>';
  const open=$('openDay');open.textContent='View '+shortDate(d);open.hidden=d<18||d>Math.min(calendarToday(),41);
- open.onclick=()=>goDay(d);
+ open.onclick=()=>viewReport(d);
 }
 function selectDate(d,focus=false){
  if(d<1||d>41||!monthCells[d])return;
@@ -1710,7 +1719,7 @@ function drawTarget([pct,amount,bar,fill,rest],value,goal,final,pending){
 }
 function outlookText(id,total,goal){
  const gap=total-goal;
- $(id).innerHTML='<b class="'+tone(gap)+'">'+goalPct(total,goal)+'</b> of '+(id==='campGap'?'working plan':'goal')+' · '+(gap?goalSize(Math.abs(gap))+(gap>0?' over':' short'):'on target');
+ $(id).innerHTML='<b class="'+tone(gap)+'">'+goalPct(total,goal)+'</b> of '+(id==='campGap'?'8 Cr planning goal':id==='workingGap'?cr(campaignGoal)+' working plan':cr(monthGoal)+' goal')+' · '+(gap?goalSize(Math.abs(gap))+(gap>0?' over':' short'):'on target');
 }
 function renderProgress(p){
  const {cut:d,observed,decObserved,end,hit,decEnd,rows,pending,decVerified,hitVerified}=book;
@@ -1758,24 +1767,25 @@ function renderProgress(p){
  writeText('decCheckpoint',decVerified?'31 Dec close':'31 Dec forecast');writeText('decPrediction',cr(decEnd));
  outlookText('decGap',decEnd,monthGoal);
  writeText('monthCloseLabel',closed?'10 Jan close':'10 Jan forecast');writeText('monthClose',cr(end));
- outlookText('campGap',end,campaignGoal);
+ outlookText('campGap',end,planningCheckpoint);
+ outlookText('workingGap',end,campaignGoal);
  const reached=observed>=campaignGoal;
  writeText('neededLabel',hitVerified?'Working plan confirmed by':reached?'Working plan reached by':hit?'Projected date to hit '+cr(campaignGoal):'Working plan by 10 Jan');
- writeText('needed',hitVerified?shortDate(hit):reached?shortDate(day):closed?'Missed':hit?shortDate(hit):'Below goal');
- writeText('crossNote',reached?observed===campaignGoal?'Goal met':goalSize(observed-campaignGoal)+' above goal':!hit?goalSize(campaignGoal-end)+' short':hit===41?'On the final day':(41-hit)+' day'+(hit===40?'':'s')+' before the deadline');
+ writeText('needed',hitVerified?shortDate(hit):reached?shortDate(day):hit?shortDate(hit):'Below plan');
+ writeText('crossNote',reached?observed===campaignGoal?'Working plan met':goalSize(observed-campaignGoal)+' above working plan':!hit?goalSize(campaignGoal-end)+' short':hit===41?'On the final day':(41-hit)+' day'+(hit===40?'':'s')+' before the deadline');
  writeText('pathTitle',closed?'Final results':'Projected finish');
  const focusDate=Math.min(Math.max(book.savedTo+1,d),41);
  const goal=targetOf(rows[focusDate]);
- writeText('goalLink',book.savedTo>=41?'Review weekly totals':shortDate(focusDate)+' '+(goal===rows[focusDate].original?'goal':goal<rows[focusDate].original?'reduced goal':'increased goal')+' · '+(goal?lakhs(goal):'Covered'));
+ writeText('goalLink',book.savedTo>=41?'Review weekly totals':planCaption()+shortDate(focusDate)+' '+(goal===rows[focusDate].original?'goal':goal<rows[focusDate].original?'reduced goal':'increased goal')+' · '+(goal?lakhs(goal):'Covered'));
  $('reviewGoal').title='Review weekly and daily goals';
  const expired=d===41&&(closed||calendarToday()>41);
  const difference=observed-campaignGoal;
- writeText('actionTitle',d<41?'Daily average for working plan':expired?(difference>0?'Above plan':difference<0?'Shortfall':'On plan'):'Still needed');
+ writeText('actionTitle',d<41?'Daily average for working plan':expired?(difference>0?'Above working plan':difference<0?'Working plan shortfall':'On working plan'):'Needed for working plan');
  writeText('actionGoal',d<41?lakhs(Math.max(0,campaignGoal-rows[d].total)/(41-d)):lakhs(expired?Math.abs(difference):Math.max(0,-difference)));
  writeText('actionSub',d<41?spanDates(d+1,41)+' · after '+shortDate(d)+(verifiedDay(current)?' close':' forecast'):closed?'At close':expired?'Provisional · close pending':'By midnight');
  writeText('janTitle',closed?'1–10 Jan total':'1–10 Jan forecast');
  writeText('janPrediction',cr(end-decEnd));writeText('janGap','vs '+cr(januaryGoal)+' working goal');
- writeText('daySource','1 Dec – 10 Jan · '+(adjustedView?'Adjusted':'Original')+' goals');
+ writeText('daySource',planCaption()+'1 Dec – 10 Jan · '+(adjustedView?'Adjusted':'Original')+' goals');
  writeText('scenarioNote',(closed?'Final month totals confirmed.':d===41?'No future days left.':(demand===1?'Base forecast':demand<1?'10% lower demand':'10% higher demand')+' from '+shortDate(d+1)+'.')+(!rows[d].complete&&!Number.isFinite(p?.close)?' '+shortDate(d)+' uses the daily model until an hourly projection is available.':current&&!rows[d].complete?' '+shortDate(d)+' uses the '+timeLabel(current.t)+' report.':'')+(decPending&&d>31?' December’s final total is pending.':''));
  $('scenario').disabled=d>=41;
  $('scenario').hidden=d>=41;
@@ -1795,9 +1805,11 @@ function inspectVolume(d){
  writeText('volumeDate',week[d%7]+' '+shortDate(d));
  const kind=closed?(d<=17?'Rounded':'Closed'):inferred?'Inferred from MTD':d<book.cut?'Estimated close':'Estimate';
  writeText('volumeData',(partial?lakhs(row.actual)+' reported · ':'')+kind+' '+lakhs(row.forecast));
- writeText('volumeTarget','Goal '+lakhs(goal));
+ writeText('volumeTarget',planCaption()+'Goal '+lakhs(goal));
  writeText('volumeGap',goal?(closed?'':inferred?'Inferred · ':'Est. ')+(delta===0?'On plan':lakhs(Math.abs(delta))+(delta<0?' below':' above')):'Goal covered');
  $('volumeGap').className=goal?tone(delta):'';
+ $('volumePrev').disabled=d<=1;
+ $('volumeNext').disabled=d>=41;
  volumeBars.setAttribute('aria-valuenow',String(d));
  volumeBars.setAttribute('aria-valuetext',Array.from($('volumeReadout').children,x=>x.textContent).join(', '));
 }
@@ -1813,7 +1825,18 @@ function drawVolume(){
    const tick=document.createElement('span');tick.textContent=v?(top*v/1e5)+'L':'0';return tick;
  }));
  volumeBars.innerHTML=rows.map(r=>'<span aria-hidden="true" style="--saved:'+val(r.actual||0)+';--projected:'+val(Math.max(r.forecast,r.actual||0))+';--mark:'+val(targetOf(r))+'"><i></i><b></b><em></em></span>').join('');
- inspectVolume(book.cut);
+ const sameReport=volumeBars.dataset.cut===String(book.cut);
+ const picked=Number(volumeBars.getAttribute('aria-valuenow'));
+ volumeBars.dataset.cut=String(book.cut);
+ inspectVolume(sameReport&&picked>=1&&picked<=41?picked:book.cut);
+}
+for(const [id,step] of [['volumePrev',-1],['volumeNext',1]]){
+ $(id).onclick=()=>{
+   const day=Number(volumeBars.getAttribute('aria-valuenow'));
+   inspectVolume(Math.max(1,Math.min(41,day+step)));
+   if($(id).disabled)$(step<0?'volumeNext':'volumePrev').focus({preventScroll:true});
+   $('volumeAnnouncement').textContent=volumeBars.getAttribute('aria-valuetext');
+ };
 }
 function volumePointer(e){
  const {width,left}=volumeBars.getBoundingClientRect();
@@ -2233,7 +2256,7 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
    lines.push(scenario+(cut<41?' from '+shortDate(cut+1):' · no future days')+' · '+basis.toLowerCase()+' goals');
    if(sharingPreview())lines.push('Preview only · goals include the projected '+shortDate(cut)+' close.');
    lines.push('31 Dec '+(decClosed?'close':'projection')+' · '+cr(decEnd)+' / 7.25 Cr');
-   lines.push('10 Jan '+(closed?'close':'projection')+' · '+cr(end)+' / '+cr(campaignGoal)+' working plan');
+   lines.push('10 Jan '+(closed?'close':'projection')+' · '+cr(end)+' / 8 Cr planning goal · '+changeText(end-planningCheckpoint)+' · '+changeText(end-campaignGoal)+' vs '+cr(campaignGoal)+' working plan');
    if(!hitVerified&&observed>=campaignGoal)lines.push('Working plan reported by '+shortDate(dayOf(last)));
    else if(hit)lines.push((hitVerified?'Working plan reached':'Projected date to hit '+cr(campaignGoal))+' · '+shortDate(hit));
    const deltaGoal=weekGoal-sumRange(a,b,d=>rows[d].original);
@@ -2248,7 +2271,14 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
  function dailyLines(lines){
    const r=anchor,last=r||priorReport(),final=r?.t===86400;
    const target=plannedCount(selectedDay);
-   if(showingAdjusted()&&goal!==target)lines.push(adjustmentLabel(goal-target)+' daily goal · '+fmt(goal)+(r?' · '+changeText(r.count-goal)+(inferredClose(r)?' (inferred)':' at last report'):''));
+   // A full-day goal is not an intraday plan. Only judge a deficit at close.
+   const progress=amount=>{
+     if(!r)return '';
+     if(final)return ' · '+changeText(r.count-amount)+(inferredClose(r)?' (inferred)':' at close');
+     return ' · '+(r.count<amount?goalSize(amount-r.count)+' to go':r.count===amount?'Goal reached':goalSize(r.count-amount)+' above goal')+' at last report';
+   };
+   const adjusted=showingAdjusted()&&goal!==target;
+   if(adjusted)lines.push(adjustmentLabel(goal-target)+' daily goal · '+fmt(goal)+progress(goal));
    if(!r){
       const today=buildCampaign(selectedDay,null).rows[selectedDay];
       lines.push('No report yet for '+shortDate(selectedDay)+'.');
@@ -2264,14 +2294,20 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
      if(last.mtd===null)lines.push(shortDate(previousGap(dayOf(last)))+' close pending.');
    }
    const pace=secondPace(target);
-   if(pace&&pace.recent!==null)lines.push(timeLabel(pace.from)+' – '+timeLabel(r.t)+' IST · '+perSec(pace.recent)+' opens/sec reported'+(pace.left?' · '+perSec(pace.needed)+' opens/sec needed from '+timeLabel(r.t)+' to midnight for the original plan':' · Original goal covered'));
+   if(pace){
+     const recent=pace.recent===null?'':timeLabel(pace.from)+' – '+timeLabel(r.t)+' IST · '+perSec(pace.recent)+' opens/sec reported · ';
+     const required=(p,label)=>perSec(p.needed)+' opens/sec needed from '+timeLabel(r.t)+' to midnight for the '+label;
+     lines.push(recent+(pace.left?required(pace,'original plan'):'Original goal covered'));
+     const revised=adjusted?secondPace(goal):null;
+     if(revised?.left)lines.push(required(revised,'adjusted goal'));
+   }
    if(hasForecast(r)){
      const finish=project(r,86400).count;
      const avg=pace?' at '+perSec((finish-r.count)/pace.seconds)+' opens/sec after the report':'';
      lines.push((oldForecast()?'Last midnight projection':'Midnight projection')+' · '+fmt(finish)+' est.'+avg+' · '+changeText(finish-target)+' vs original plan');
    }
    else if(!final)lines.push('Midnight projection pending.');
-   lines.push('Original daily goal · '+fmt(target)+(r?' · '+changeText(r.count-target)+(inferredClose(r)?' (inferred)':' at last report'):''));
+   lines.push('Original daily goal · '+fmt(target)+progress(target));
  }
  function summaryText(){
    const lines=['District EOY Ticker · '+(campaignView()?'Campaign period':'App opens')+' · '+longDate(selectedDay)];
@@ -2317,7 +2353,10 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
    };
    for(const row of reports)add(row,final&&row[0]===reported?.t?(reported.source==='balance'?'Calculated from MTD':'Final'):'Reported');
    if(reported)add([reported.t,reported.count],final?'Final':'Reported');
-   if(!final)for(const row of projections)add(row,overdue()?'Prior forecast':'Forecast');
+   if(!final){
+     const prior=oldForecast()||version<0||$('shared').dataset.level==='warn';
+     for(const row of projections)add(row,prior?'Prior forecast':'Forecast');
+   }
    return rows.length>1?rows.join('\r\n')+'\r\n':'';
  }
  $('sessionCsv').hidden=!sessionRows().length;
@@ -2714,7 +2753,7 @@ function createCompactWidget(hostDocument=document){
      if(overdueSpan)advice='Missing '+shortDate(cut)+' reports for '+overdueSpan+' IST. Paste the latest cumulative report. Keep hourly sessions separate.';
      kind='add';action='Add latest report';
    }else if(dClose){
-     tone='check';target=dClose;kind='add';
+     tone='check';target=dClose;kind='close';
      heading=shortDate(dClose)+(missing.length?' close pending':' close inferred');
      advice='Paste the daily update for '+shortDate(dClose)+' when available. Use the exact All Cities totals to confirm the close.';
      action='Enter '+shortDate(dClose)+' close';
@@ -2781,12 +2820,12 @@ function createCompactWidget(hostDocument=document){
  $('opsNext').onclick=()=>{
    const a=summary();
    if(a.kind==='check')return check();
-   if(a.kind==='add'){panel.close();goDay(a.target);$('edit').click()}
+   if(a.kind==='add'||a.kind==='close'){panel.close();goDay(a.target);openEditor(a.kind==='close')}
  };
  $('opsFix').onclick=()=>{if(summary().connected){panel.close();goDay(Math.min(calendarToday(),41));$('edit').click()}};
  $('opsCopy').onclick=async()=>{
    const a=summary();if(!a.saved)return;
-   const text=['District EOY Ticker · '+when(Date.now()),a.connected?'Latest saved report':'Offline copy · verify before using',a.last+' · '+a.count+' unique opens',fullMonth(a.date)+' MTD · '+a.mtd+' · '+a.basis,a.mode,a.coverage,a.gaps.length?a.hourText:'',a.heading+' · '+a.advice,new URL('/?ops=1',location.href).href].filter(Boolean).join('\n');
+   const text=['District EOY Ticker · '+when(Date.now()),a.connected?'Latest saved report':'Offline copy · verify before using',a.last+' · '+a.count+' unique opens',fullMonth(a.date)+' MTD · '+a.mtd+' · '+a.basis,a.mode,a.coverage,a.gaps.length?a.hourText:'',a.heading+' · '+a.advice,new URL('./?ops=1',location.href).href].filter(Boolean).join('\n');
    $('opsManual').hidden=true;
    try{await navigator.clipboard.writeText(text);set('opsNotice','Handover copied.')}
    catch(_){$('opsManual').value=text;$('opsManual').hidden=false;$('opsManual').select();set('opsNotice','Select and copy the handover below.')}
@@ -2840,7 +2879,7 @@ function explainNumber(node){
    return result;
  }
  if(key==='goal')return ['Daily goal',!goal?'The remaining goal is covered.':!anchor?'Waiting for the first report.':fmt(anchor.count)+(inferredClose(anchor)?' inferred':' reported')+' ÷ '+fmt(goal)+' goal = '+(100*anchor.count/goal).toFixed(1)+'%. The ring shows progress at the report time. It excludes the live estimate and fills up to 100%.',showingAdjusted()?'The outstanding goal is split across open dates in proportion to their original goals.':'A personal goal changes this comparison only. The estimated crossing time uses the forecast curve.'];
- if(key==='chart')return ['Comparing opens','Last match finds the latest time both days reported. We divide the difference by the prior day’s count. Times up to 15 minutes apart appear without a percentage.','≈ means estimated. A gap over 2½ hours breaks the line. '+(hasForecast(anchor)?'The dashed line uses '+shortDate(referenceDay)+' pace from the '+timeLabel(anchor.t)+' IST report. ':'')+'The grey line shows the previous day. Tap or hover to inspect.'];
+ if(key==='chart')return ['Comparing opens','The chart opens at the newest report. We compare only reports at the same IST time and divide the difference by the previous day’s count.','≈ means estimated. A gap over 2½ hours breaks the line. '+(hasForecast(anchor)?'The dashed line uses '+shortDate(referenceDay)+' pace from the '+timeLabel(anchor.t)+' IST report. ':'')+'The grey line shows the previous day. Tap, hover or use the arrow keys to inspect.'];
  if(key==='hours')return ['Hourly totals','Added is the change in cumulative daily opens since the previous row. The first forecast interval begins at the last report, so it may be shorter than an hour.','Past forecasts stay estimates. A later report replaces the forecast for that time.'];
  if(key==='sessions')return ['Session changes','Percent changes use the comparison counts supplied with that report. They can differ from earlier readings. CSV-only hours have no supplied comparisons. Sessions are separate from daily unique opens.'];
  if(key.startsWith('metric'))return ['At the last report',inferredClose(anchor)?'The daily close was inferred from MTD. A real close is needed for a pace comparison.':[
@@ -2850,7 +2889,7 @@ function explainNumber(node){
    'Before target, divide opens still needed by the hours left at the report. Once reached or closed, compare total opens with the goal.'
  ][Number(key.at(-1))]];
  if(key==='progress')return ['Reported progress','The first two percentages compare opens with the 7.25 Cr and 8 Cr goals. The 7.25 Cr December milestone is part of the campaign. After 31 Dec, January adds its own MTD once.','8 Cr is the planning checkpoint. The working plan adds January’s daily allocations to December. Projections are excluded from progress.'];
- if(key==='finish')return ['Projected finish','The estimate combines reported progress, the expected finish for open days and future daily forecasts. Future days use completed days’ performance against plan, limiting each day’s effect to ±15%.','December is compared with 7.25 Cr. The January finish is compared with the working plan. The projected goal date is the first day the running total reaches the working plan. Scenarios affect future dates only.'];
+ if(key==='finish')return ['Projected finish','The estimate combines reported progress, the expected finish for open days and future daily forecasts. Future days use completed days’ performance against plan, limiting each day’s effect to ±15%.','December is compared with 7.25 Cr. The January finish is compared with the 8 Cr planning goal and the separate working plan. The projected goal date is the first day the running total reaches the working plan. Scenarios affect future dates only.'];
  if(key==='needed'&&book){
    const days=41-book.cut,remaining=Math.max(0,campaignGoal-book.rows[book.cut].total);
    return ['Daily average needed',days?'After the selected day’s close or estimated finish, '+fmt(remaining)+' opens remain against the working plan. Divide by '+days+' remaining day'+(days===1?'':'s')+' through 10 Jan.':'The campaign ends on 10 Jan. Compare the reported total with the working goal.'];
@@ -2895,7 +2934,7 @@ function explainNumber(node){
  const handle=box=>box?.matches('button,[tabindex]')?box:box?.querySelector('button.mathInfo');
  document.addEventListener('pointerover',e=>{
    if(e.pointerType==='touch'||pinned||tip.contains(e.target))return;
-   if(e.target.closest('button:not(.mathInfo):not([data-explain]),a,select,summary,#plot,#gapReview,details:not(#sessionSection)')){
+   if(e.target.closest('button:not(.mathInfo):not([data-explain]),a,select,input,.goalSettings,summary,#plot,#gapReview,details:not(#sessionSection)')){
      if(active&&!pinned)leave();return;
    }
    const box=areaFor(e.target);
