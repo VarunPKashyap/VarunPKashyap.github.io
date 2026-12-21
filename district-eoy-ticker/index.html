@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=trim1">
+<link rel="stylesheet" href="ticker.css?v=clarity1">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -178,7 +178,14 @@
 </details>
 </div>
 <section id="resultsPanel" class="panel paper" aria-labelledby="resultsTitle">
- <div class="row"><div><h2 id="resultsTitle">Actual vs plan</h2><p id="throughDate"></p></div></div>
+ <div class="row"><div><h2 id="resultsTitle"><span id="throughDate">Confirmed results</span></h2><span class="resultsBasis">Actual vs original plan</span></div></div>
+ <details id="pendingCloses" hidden>
+  <summary id="pendingLabel"></summary>
+  <div class="pendingBody">
+   <p>These days are excluded from the comparison below until their final totals are confirmed.</p>
+   <ul id="pendingDays"></ul>
+  </div>
+ </details>
  <div class="scores" id="savedScores"></div>
  <p id="resultsNote"></p>
  <details id="csvReview" hidden>
@@ -367,7 +374,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=panel10"></script>
+<script src="ticker.js?v=clarity1"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

@@ -1566,11 +1566,48 @@ function drawDailyReference(){
 }
 
 
+// The scorecard uses completed reports. Show newer, unfinished days separately
+// without counting today's open reporting window or exposing a later selection.
+function renderPendingCloses(confirmed){
+ const first=confirmed?dayOf(confirmed)+1:18;
+ const end=Math.min(selectedDay,calendarToday()-1,41);
+ const details=$('pendingCloses'),list=$('pendingDays');
+ const focused=list.contains(document.activeElement)?document.activeElement.dataset.reportDay:null;
+ details.hidden=first>end;
+ list.replaceChildren();
+ if(details.hidden){
+   details.open=false;
+   if(focused)$('dateSelect').focus({preventScroll:true});
+   return;
+ }
+ writeText('pendingLabel',spanDates(first,end)+' · '+(first===end?'Close pending':'Closes pending'));
+ for(let d=end;d>=first;d--){
+   const report=latestFor(d),inferred=inferredClose(report);
+   const li=document.createElement('li');
+   const line=document.createElement(report?'button':'div');
+   if(report){
+     line.type='button';
+     line.dataset.reportDay=String(d);
+     line.onclick=()=>{details.open=false;viewReport(d)};
+   }
+   const date=document.createElement('b'),status=document.createElement('span'),count=document.createElement('strong');
+   date.textContent=shortDate(d);
+   status.textContent=!report?'No report':inferred?'Inferred from MTD':
+     report.t===86400?'MTD pending':'As of '+timeLabel(report.t)+' IST';
+   count.textContent=report?(inferred?'≈ ':'')+fmt(report.count):'—';
+   if(report)line.setAttribute('aria-label','View '+date.textContent+' · '+status.textContent+' · '+count.textContent+' opens');
+   line.append(date,status,count);
+   li.append(line);
+   list.append(li);
+ }
+ if(focused)(list.querySelector('[data-report-day="'+focused+'"]')||$('pendingLabel')).focus({preventScroll:true});
+}
 function renderResults(){
  drawDailyReference();
  const r=confirmedThroughDay(selectedDay);
  $('savedScores').hidden=!r;
- writeText('throughDate',r?'Last confirmed close · '+shortDate(dayOf(r))+' · Original plan':'Waiting for a confirmed close');
+ writeText('throughDate',r?'Confirmed through '+shortDate(dayOf(r)):'Waiting for a confirmed close');
+ renderPendingCloses(r);
  if(r)paintResults(r,'savedScores','resultsNote');
  else writeText('resultsNote','Paste the dated report with the All Cities row to compare opens against plan.');
 }
@@ -2159,7 +2196,7 @@ function drawMetrics(){
 }
 const priorReport=()=>allReports.filter(r=>dayOf(r)<selectedDay).at(-1)||seed;
 function emptyOverview(){
- const last=priorReport(),prior=dayOf(last),s=dateTitle(last),pending=last.mtd===null||last.t!==86400||prior!==selectedDay-1;
+ const last=priorReport(),prior=dayOf(last),s=inferredClose(last)?shortDate(prior)+' · Inferred from MTD':dateTitle(last),pending=last.mtd===null||last.t!==86400||prior!==selectedDay-1;
  const noJanuary=selectedDay>=32&&prior<=31;
  const known=noJanuary?0:sourcedMtd(last)??floorThrough(prior),target=mtdGoal(selectedDay),percent=known/target*100;
  $('mtdTitle').textContent=noJanuary?'January to date':pending?'Latest '+fullMonth(selectedDay)+' total':fullMonth(selectedDay)+' to date';
