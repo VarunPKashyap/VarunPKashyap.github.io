@@ -1,0 +1,33 @@
+{
+  "name": "District EOY Ticker",
+  "short_name": "District",
+  "id": "/district-eoy-ticker/district-ticker",
+  "start_url": "/district-eoy-ticker/?widget=1",
+  "scope": "/district-eoy-ticker/",
+  "display": "standalone",
+  "description": "Latest District daily app opens and campaign progress.",
+  "background_color": "#151221",
+  "theme_color": "#171328",
+  "icons": [
+    {
+      "src": "/district-eoy-ticker/widget/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/district-eoy-ticker/widget/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Open dashboard",
+      "url": "/district-eoy-ticker/"
+    },
+    {
+      "name": "Campaign period",
+      "url": "/district-eoy-ticker/?tab=campaign"
+    }
+  ]
+}

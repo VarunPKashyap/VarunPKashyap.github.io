@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en-IN" class="booting">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'; connect-src 'self' https://district-opens-dec18-26.kaverichandna.chatgpt.site">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/district-eoy-ticker/widget/manifest.json">
+<link rel="apple-touch-icon" href="/district-eoy-ticker/widget/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="District Ticker">
+<meta name="theme-color" content="#f6f6fa">
+<title>District EOY Ticker</title>
+<meta name="description" content="District’s daily unique app opens, hourly forecast and campaign progress through 10 January.">
+<meta property="og:title" content="District EOY Ticker">
+<meta property="og:description" content="District’s daily app opens and hourly forecast.">
+<link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
+<link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="ticker.css">
+</head>
+<body>
+<div id="pagesLoad" role="status">
+ <img width="112" height="31" alt="District" src="district.webp">
+ <h1>EOY Ticker</h1>
+ <p id="loadStatus">Checking the latest report…</p>
+ <button id="retryPage" type="button" class="primary" hidden>Try again</button>
+ <a href="https://district-opens-dec18-26.kaverichandna.chatgpt.site/" rel="noreferrer">Open the source dashboard ↗</a>
+</div>
+<header>
+<nav class="wrap">
+<div class="brand"><div class="identity"><img class="logo" src="/district-eoy-ticker/district.webp" width="1433" height="399" alt="District" fetchpriority="high"><span>EOY Ticker</span></div><div class="tabList" role="tablist" aria-label="Dashboard views">
+<button id="tabHour" role="tab" aria-selected="true" aria-controls="hourPage"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>App opens</button>
+<button id="tabDec" role="tab" aria-selected="false" aria-controls="decPage" tabindex="-1"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 15v-2m5 2v-5m5 5V8"/></svg>Campaign period</button>
+</div></div>
+<div class="actions">
+
+<button type="button" id="focus" title="Full-screen view" aria-label="Open full-screen view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+<button type="button" id="themeSwitch" aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode">
+ <svg viewBox="0 0 24 24" class="moon" aria-hidden="true"><path d="M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8Z"/></svg>
+ <svg viewBox="0 0 24 24" class="sun" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg>
+</button>
+<button class="primary" type="button" id="edit" title="Open the protected editor in a new tab" aria-label="Update in protected editor, opens a new tab"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg><span>Update</span></button>
+</div>
+</nav>
+<div id="signal" class="wrap"><div class="sourceStatus"><button type="button" id="opsLaunch" title="Report health and handover" aria-haspopup="dialog" aria-controls="ops"><span id="signalText">Checking for reports…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button id="topRefresh" type="button" title="Refresh now" aria-label="Refresh now"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button></div>
+<div id="quickActions">
+ <label class="dateControl"><svg aria-hidden="true" viewBox="0 0 24 24"><rect width="18" height="17" x="3" y="5" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M7 14h3m3 0h3"/></svg><select id="dateSelect" aria-label="Campaign report date, India time" title="Choose date"></select><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></label>
+  <div id="depthMode" role="group" aria-label="Dashboard detail">
+    <button id="noob" type="button" aria-pressed="true" title="Daily opens, trend and progress against plan" aria-description="Daily opens, trend and progress against plan"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9 9v1.6M15 9v1.6M8.4 14.2q3.6 4.6 7.2 0"/></svg>Noob</button>
+    <button id="nerd" type="button" aria-pressed="false" title="Hourly analysis, session trends and campaign planning" aria-description="Hourly analysis, session trends and campaign planning"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.8 9.4h3m12.4 0h3M11.3 10h1.5M10 16q2 1.45 4 0"/><circle cx="8.3" cy="10.3" r="2.9"/><circle cx="15.7" cy="10.3" r="2.9"/></svg>Nerd</button>
+  </div>
+  <button type="button" id="goToday" hidden>Back to today</button>
+  <button type="button" id="jumpWeekly">Weekly totals <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></button>
+  <button type="button" id="widgetLaunch" aria-haspopup="dialog" title="Add a phone or desktop widget" aria-label="Add widget"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 10h18M10 10v11m3-6h5m-2.5-2.5v5"/></svg><span>Widget</span></button>
+  <span id="installedRow" hidden>Installed</span>
+  <button type="button" id="installationHelp" aria-label="Widget options" title="Widget options" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div></div>
+</header>
+<main class="wrap">
+<div id="dailyBasis" hidden>
+ <span id="dayBasisLabel">Daily goals</span>
+ <div class="planSwitch" role="group" aria-label="Daily goal basis">
+  <button type="button" id="dayOriginal" aria-pressed="true">Original</button>
+  <button type="button" id="dayAdjusted" aria-pressed="false">Adjusted</button>
+ </div>
+</div>
+<div id="dayBoard">
+<section class="hero" aria-labelledby="todayLabel">
+<svg id="weave" viewBox="0 0 1260 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+<button type="button" id="exit" hidden aria-label="Exit full-screen view" title="Exit full-screen view"><svg viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></svg>Exit</button>
+<div class="metric-grid">
+<div data-explain="daily" class="reading">
+<div class="stamp"><span id="wallTitle" hidden><img src="/district-eoy-ticker/district.webp" alt="District" width="1433" height="399">EOY Ticker · <span id="wallDate">18 Dec 2026</span></span><span id="staticState" hidden></span><div id="modes" class="switch" role="group" aria-label="Count to display"><button type="button" id="modeEst" aria-pressed="true"><span class="dot"></span><span id="state">Estimate</span></button><button type="button" id="modeRep" aria-pressed="false">Reported</button></div><span class="clock" id="clock"></span></div>
+<p id="syncWarning" hidden></p><h1><span id="todayLabel">Daily unique app opens</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily opens"></button></h1>
+<div id="ticker" role="img" aria-live="off" aria-label="Loading count"></div>
+<div class="run"><span id="speed"><svg viewBox="0 0 24 24" class="icon"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg><span id="rate"></span></span><span id="last"></span>
+ <button type="button" id="reviewGaps" hidden aria-controls="gapReview"><span id="gapLink"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+</div>
+<button id="reportHours" type="button" hidden aria-haspopup="dialog"></button>
+</div>
+<div class="side">
+<div data-explain="forecast"><h3><span id="closeTitle">Midnight forecast</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain midnight forecast or target"></button></h3><div class="big" id="close"></div><p class="sub" id="margin"></p></div>
+<div data-explain="month"><h3><span id="mtdTitle">December to date</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain month to date"></button></h3><div class="big" id="mtd"></div><p class="sub" id="mtdCaption">Estimated including today</p><button id="seeMtd" type="button" hidden>See calculation</button><button type="button" id="addClose"  hidden>Enter previous close</button></div>
+</div>
+</div>
+<button id="dayTargets" type="button" hidden>
+ <span>December <b id="miniDec"></b> <small>of 7.25 Cr</small></span>
+ <span>Campaign <b id="miniCamp"></b> <small id="miniCampGoal"></small></span>
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+</button>
+<div data-explain="goal" class="trackbox" id="activeTrack">
+<div class="row">
+<span id="monthProgress" hidden></span><label id="targetLabel" class="target">Daily target <select id="goal" aria-label="Daily target"></select></label>
+<span id="eta"></span><div id="progressCopy"><b id="pct"></b><span id="gap"></span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily goal"></button></div>
+</div>
+<div class="track" id="barParent" aria-hidden="true"><div id="bar"></div><div id="reportedFill"></div></div>
+<div id="ratePath" data-explain="perSecond" hidden>
+  <div><div class="paceLabel"><svg class="paceIcon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 10h4l3-7 4 14 2.5-7H19"/></svg>Reported pace<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain opens per second"></button></div><b id="recentRate"></b><small id="rateFrom"></small></div>
+  <div><div class="paceLabel" id="needLabel">Pace needed</div><b id="ratePace"></b><small id="neededFrom"></small></div>
+</div>
+</div>
+</section>
+<section id="emptyDay" class="panel" hidden>
+<div class="row"><div><h2 id="emptyTitle"></h2><p class="mini" id="backStory"></p></div>
+<div class="emptyActions"><button id="jumpBack" type="button"></button><button class="primary" id="firstReport" type="button">Open Update</button></div></div>
+<div id="pastBars"></div></section>
+<div class="grid" id="hourPage" role="tabpanel" aria-labelledby="tabHour">
+<section class="panel" id="metrics" aria-label="Pace at last report"><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div><div class="measure"><span></span><b></b><small></small></div></section>
+<section data-explain="chart" class="panel" id="opensChart">
+<div class="row trendHead"><h2>Hourly trend<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain chart and estimates"></button></h2>
+ <div id="matchSwitch" role="group" aria-label="Compare daily unique opens" hidden>
+  <button id="latestPoint" type="button" aria-pressed="true">Latest</button>
+  <button id="lastMatch" type="button" aria-pressed="false" aria-description="Show the last time both days recorded a report">Last match</button>
+ </div>
+</div>
+<div id="comparison">
+ <div id="tip" role="group">
+  <div class="compareCell"><span id="compareDay"></span><strong id="compareCount"></strong></div>
+  <div class="compareCell"><span id="comparePrior"></span><strong id="compareCountPrev"></strong></div>
+  <div class="compareCell"><span id="compareLabel"></span><strong id="compareValue"></strong></div>
+  <p><b id="compareType" hidden></b><span id="compareNote"></span></p>
+ </div>
+ <span id="compareAnnouncement" class="planContext" role="status" aria-atomic="true"></span>
+</div>
+<p id="forecastContext" hidden></p>
+<div class="legend"><span class="key" id="chartDate">18 Dec</span><span class="key pred" id="chartPred">Forecast</span><span class="key yes" id="chartPrev">17 Dec</span><span id="goalTrace" class="key planKey">Target</span></div>
+<div id="plot" role="slider" aria-label="Cumulative opens. Use arrow keys to inspect reports and hourly estimates." aria-valuemin="0" aria-valuemax="24" tabindex="0">
+<svg id="chart" aria-hidden="true"></svg>
+</div>
+<p id="chartGaps" hidden>Line breaks mark gaps over 2½ hours.</p>
+<details id="gapReview" hidden>
+ <summary><span id="gapKind"></span><span class="reviewAction"><span class="collapsed">Review gaps</span><span class="expanded">Hide details</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></span></summary>
+ <p id="gapContext">The next cumulative report includes opens during each gap. Session counts cannot recover a missing unique count.</p>
+ <p id="sessionReconciled" hidden>We checked all 72 CSV session counts. 65 matched and seven filled gaps. The file skips 10–11 PM on 20 Dec and ends at 10 AM on 21 Dec. Open Nerd → Hourly sessions for the breakdown.</p>
+ <div id="gapDays"></div>
+ <p id="gapHelp">Stripes mark missing open reports after 15 minutes. Grey hours aren’t due yet. Times are IST. Confirm a close with the exact All Cities row.</p>
+</details>
+</section>
+<section data-explain="hours" class="panel" id="hourPanel">
+<div class="row"><h2><span id="hourLabel">Hourly forecast</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain hourly figures"></button></h2><button type="button" id="showLog" aria-controls="reportLog" aria-expanded="false">View reports</button></div>
+<div id="reportLog" hidden></div>
+<div id="forecastBody">
+<p id="forecastStamp" hidden></p>
+<div class="hrow hhead"><span>By</span><span></span><span>Added</span><span>Total</span></div>
+<div id="outlook"></div>
+<p class="mini hourNote" id="hourNote"></p><p class="mini" id="modelNote" hidden></p>
+<details id="accuracy" class="method"><summary>How accurate is the forecast?</summary><p id="accuracyText"></p></details>
+<div id="priorPoint" hidden><div><span>Expected by midnight</span><strong id="leftAtClose"></strong></div><div><span id="nextTitle"></span><strong id="hoursLeft"></strong></div></div>
+</div>
+</section>
+<details class="panel" id="sessionSection" hidden>
+ <summary>
+  <span class="sLabel">Hourly sessions <span id="sessionPreview"></span></span>
+  <span id="spark" aria-hidden="true"></span>
+  <span id="sessionCoverage"></span>
+ </summary>
+ <div id="sessionDetail">
+  <p class="mini">Sessions can include the same person in different hours. Daily opens count each person once.</p>
+  <div class="sessionKey"><span>Report</span><span id="csvSessionKey">CSV</span><span id="referenceKey">Comparison only</span><span id="missingSessionKey">Missing</span></div>
+  <div id="sessionBars" tabindex="0" role="slider" aria-label="Session start hour in IST. Use arrow keys to inspect." aria-valuemin="0" aria-valuemax="23" aria-valuenow="0"></div>
+  <div class="sessionScale" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+  <div id="sessionInspect"><b id="sessionTime"></b><strong id="sessionValue"></strong><span id="sessionSource"></span></div>
+  <div id="sCompare" aria-label="Reported comparisons for selected session hour"></div>
+  <p id="sessionInfo" class="mini"></p>
+  <div id="sessionTable" data-explain="sessions" role="region" aria-label="Hourly session comparisons" tabindex="0"></div>
+  <p id="sessionAudit" hidden>18–21 Dec CSV check · All 72 counts reconciled. 65 matched reports and seven filled blank hours. The file ends at 10 AM IST on 21 Dec.</p>
+ </div>
+</details>
+</div>
+<section id="resultsPanel" class="panel paper" aria-labelledby="resultsTitle">
+ <div class="row"><div><h2 id="resultsTitle">Actual vs plan</h2><p id="throughDate"></p></div></div>
+ <div class="scores" id="savedScores"></div>
+ <p id="resultsNote"></p>
+ <details id="csvReview" hidden>
+  <summary><span><strong id="csvTitle">Daily CSV</strong><small id="csvSummary"></small></span><span class="csvAction">Check figures</span></summary>
+  <div id="csvBody">
+    <p id="csvScope"></p>
+    <div id="csvPace"></div>
+    <p id="csvReason"></p>
+    <div id="csvTable" role="region" aria-label="December daily CSV and dashboard comparisons" tabindex="0"></div>
+    <p id="csvNotes"></p>
+  </div>
+ </details>
+</section>
+</div>
+<section id="decPage" role="tabpanel" aria-labelledby="tabDec" hidden>
+  <section data-explain="progress" class="paper panel monthHero" aria-labelledby="progressTitle">
+    <div class="row flexLine"><h2><span id="progressTitle">Reported progress</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain campaign progress"></button></h2><span id="monthStep"></span></div>
+    <div class="targets">
+      <article aria-labelledby="decLabel">
+        <h3 id="decLabel">December <span>1–31 Dec</span></h3>
+        <strong id="decPerc"></strong>
+        <p><b id="decAmount"></b> of 7.25 Cr</p>
+        <div class="track monthTrack" role="progressbar" aria-label="December target progress" id="decBar" aria-valuemin="0" aria-valuemax="100"><div id="decFill"></div></div>
+        <span id="decRemaining"></span>
+      </article>
+      <article aria-labelledby="campLabel">
+        <h3 id="campLabel">Campaign <span>1 Dec – 10 Jan</span></h3>
+        <strong id="planCheck"><span class="planContext">8 Cr planning checkpoint · </span><span id="checkPct"></span></strong>
+        <p><b id="checkCr"></b> of 8 Cr</p>
+        <div class="track monthTrack" role="progressbar" aria-label="Campaign planning goal progress" id="checkBar" aria-valuemin="0" aria-valuemax="100"><div id="checkFill"></div></div>
+        <span id="checkLeft"></span>
+      </article>
+    </div>
+    <div class="workingRow">
+      <p><b id="mtCr"></b> <span id="campaignGoalText"></span></p>
+      <div class="track monthTrack" role="progressbar" aria-label="Working plan progress" id="monthBar" aria-valuemin="0" aria-valuemax="100"><div id="mtFill"></div></div>
+      <strong id="monthPerc"></strong>
+      <span id="remain"></span>
+    </div>
+    <div class="balanceLine"><p id="asOf"></p><details id="mathDetails"><summary>Check totals</summary>
+      <p id="mtdMath"></p>
+    </details></div>
+  </section>
+  <section class="panel" id="volumePanel" aria-labelledby="volumeTitle">
+    <div class="volumeHeader">
+     <h2 id="volumeTitle">Daily opens vs plan</h2><div class="volumeKeys"><span>Reported</span><span>Estimated</span><span id="volumeGoal">Daily goal</span></div>
+    </div>
+    <div class="volumePlot">
+      <div id="volumeAxis" aria-hidden="true"></div>
+      <div id="volumeBars" tabindex="0" role="slider" aria-label="Daily campaign opens. Use arrow keys to inspect each day." aria-valuemin="1" aria-valuemax="41" aria-valuenow="1"></div>
+      <div class="volumeDates" aria-hidden="true"><span>1 Dec</span><span>7</span><span>14</span><span>21</span><span>28</span><span>4 Jan</span><span>10</span></div>
+    </div>
+    <div id="volumeReadout"><strong id="volumeDate"></strong><span id="volumeData"></span><span id="volumeTarget"></span><span id="volumeGap"></span></div>
+    <p id="volumeNote"></p>
+  </section>
+  <section data-explain="finish" class="paper panel campPanel" aria-labelledby="pathTitle">
+    <div class="row flexLine"><h2><span id="pathTitle">Projected finish</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain projected finish"></button></h2>
+      <select id="scenario" aria-label="Forecast scenario"><option value="1">Base forecast</option><option value="0.9">10% lower demand</option><option value="1.1">10% higher demand</option></select></div>
+    <div class="forecastGrid">
+      <div><span id="decCheckpoint"></span><strong id="decPrediction"></strong><small id="decGap"></small></div>
+      <div><span id="monthCloseLabel">10 Jan forecast</span><strong id="monthClose"></strong><small id="campGap"></small></div>
+    </div>
+    <div class="nextMove">
+      <div><span id="neededLabel"></span> <strong id="needed"></strong><small id="crossNote"></small></div>
+      <div data-explain="needed"><span><span id="actionTitle"></span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain remaining daily average"></button></span> <strong id="actionGoal"></strong><small id="actionSub"></small></div>
+      <button id="reviewGoal" type="button"><span id="goalLink">Review weekly goals</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></button>
+    </div>
+    <p class="mini" id="scenarioNote"></p>
+    <details class="janGuide">
+      <summary><span>January goals <b id="janGoalText"></b></span><span>How we set them</span></summary>
+      <p id="basisLine"></p>
+      <div id="supplyBlocks"></div>
+      <p>We split the goal using equal weights for December weekday patterns and the earlier daily supply plan. New Year dining, films, sale offers and event availability are planning assumptions. Live inventory is unverified.</p>
+      <p id="janPredictionLine"><span id="janTitle"></span> <strong id="janPrediction"></strong> <span id="janGap"></span>.</p>
+    </details>
+    <details class="method"><summary>Forecast method and checks</summary>
+      <p id="accuracyMonth"></p>
+      <div id="closeReview"></div>
+      <p>December’s daily targets total 1,000 more than the month goal due to rounding. The plan deducts 1,000 from 31 Dec to reconcile the total to 7.25 Cr. Campaign and January goals are working estimates.</p>
+      <p>For future days, the forecast learns the average ratio of actual opens to plan from completed days. We limit each day’s effect to ±15% and add three days at plan to limit short-term swings. January starts with early December weekday averages and four days of baseline weight. Holiday demand and future supply are uncertain. Scenarios change future forecasts only.</p>
+      <p id="adjustmentMethod" hidden>We compare confirmed opens with the original goals through the same date. Any surplus reduces the remaining goals. A shortfall raises them. Each open date gets a share in proportion to its original goal. Choose monthly or campaign adjustments. A preview uses the projected close only until you switch it off or a new report arrives.</p>
+      <p>Each day counts users once. Weekly totals add reported daily counts, including partial days. Campaign totals use the latest reported month balances, including partial days. December stays fixed once it closes. January adds its own MTD once. Rounded daily figures and later revisions can cause small differences.</p>
+    </details>
+  </section>
+  <section data-explain="pace" id="paceCard" class="paper panel" hidden aria-labelledby="paceHeading">
+    <div class="row flexLine"><h2><span id="paceHeading">December pace</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain December pace"></button></h2><span id="paceDate"></span></div>
+    <div class="paceResult"><strong id="paceGap"></strong><span id="paceTotals"></span></div>
+    <div id="paceScale" aria-hidden="true"><div></div><i></i></div>
+    <div id="paceNumbers"></div>
+    <div id="paceFoot"><p id="paceNote"></p><button type="button" id="paceReview" aria-haspopup="dialog" aria-controls="ops" hidden>Review reports</button></div>
+  </section>
+  <section data-explain="weekly" id="weekPanel" class="paper panel campPanel" aria-labelledby="weekTitle">
+    <div class="row flexLine"><h2 id="weekTitle" tabindex="-1">Weekly totals<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain weekly totals"></button></h2><div class="planSwitch" role="group" aria-label="Target basis"><button type="button" id="viewOriginal" aria-pressed="true">Original</button><button type="button" id="viewAdjusted" aria-pressed="false">Adjusted</button></div></div>
+    <div class="carry" id="goalAdjustments" data-explain="adjusted" hidden><div><strong id="carryTitle"></strong><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain adjusted goals"></button><p id="carryCopy"></p></div><div class="goalSettings"><label for="periodBasis">Spread balance</label><select id="periodBasis"><option value="month">Within each month</option><option value="campaign">Across campaign</option></select>
+    <label id="planPreviewLabel"><input type="checkbox" id="planPreview"> Preview estimated close</label></div></div>
+    <div class="weekHeader"><span>Week</span><span>Reported</span><span>Goal</span><span title="Final total for closed weeks, projected total for open weeks">Finish</span></div>
+    <div class="weekLegend" aria-label="Weekly chart key"><span>Reported</span><span>Estimated remainder</span><span>Goal</span></div><div id="weekly"></div>
+    <p class="mini" id="modeCopy"></p>
+    <div id="weekDetails">
+      <div class="row flexLine"><div><h3 id="weekHeading" tabindex="-1"></h3><p id="weekTargetText"></p></div><div class="weekNav"><button type="button" id="weekPrev" aria-label="Previous week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" id="weekNext" aria-label="Next week"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button><button type="button" id="planCsv">Export 41 days</button></div></div>
+      <p id="weekConfirmed" class="mini"></p>
+      <div id="planDays" role="region" tabindex="0" aria-label="Daily targets, actuals and forecasts"></div>
+      <p class="mini">* Latest partial report. Only Finish and Campaign include estimates. Figures for 1–17 Dec are rounded to the nearest thousand.</p>
+    </div>
+  </section>
+  <div data-explain="calendar" class="paper panel calendar">
+    <div class="row"><h2>Daily opens and goals<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily comparison"></button></h2><span class="small" id="daySource"></span></div>
+    <div id="monthGrid"></div><div id="dayDetail" aria-live="polite"></div>
+    <p class="mini">Select a date to compare its total with its goal. Hatched cells show forecasts. Figures in lakhs.</p>
+  </div>
+</section>
+<div id="depthInvite"><span id="depthText"></span><button type="button" id="depthOpen">Open Nerd mode <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
+<div class="foot">
+<p><button id="refresh" title="Refresh shared reports" aria-label="Refresh shared reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button><span id="shared" role="status">Connecting…</span><span id="status"></span></p>
+<button id="opsLink" type="button" aria-haspopup="dialog">Report health</button>
+
+<details><summary>How it works</summary>
+<p><strong>Reported</strong> shows the latest saved count. <strong>Estimate</strong> adds expected opens every second through midnight IST. Estimates pause after 75 minutes without a report. Each user counts once per day. December totals add daily counts. Hourly sessions can include returning users, so they stay out of this total.</p>
+<p><strong>Refresh</strong> checks for saved reports every 15 seconds from five minutes before the hour until 15 minutes after, then once a minute. Switching back to the tab refreshes it immediately. During an outage, retries slow to once every two minutes. Open Report health to check now, see missing closes or copy a handover.</p>
+<p><strong>Updating</strong> requires the shared password. Select the report date and paste up to 24 updates for that day or enter the totals manually. You can fill a missing hour even after a newer report arrives. Check the preview before saving. One undo reverses the full import. You can undo your most recent change in the same browser until another report is saved.</p>
+<p><strong>Update</strong> opens the protected report editor in a separate tab. When you return here, the dashboard refreshes automatically.</p>
+<p><strong>Morning totals</strong> ignore the MTD in reports from midnight through 10:00 AM IST. We add the latest daily unique count once to the previous closing MTD. If a close is missing, the minimum uses the last available counts. After 10 AM, a small difference of up to 1,000 between a pasted hourly MTD and the previous official close plus today’s count is shown separately. The reported figure stays fixed between reports. We replace it with the reconciled total when a confirmed close or a valid later report arrives.</p>
+<p><strong>Daily updates</strong> use the exact daily and MTD counts in the All Cities row. The dashboard recalculates following days while preserving independent confirmed closes. Individual city rows stay on your device.</p>
+<p><strong>Midnight</strong> starts a new day. To confirm a close, select the previous date, choose Final count and enter the actual daily total. Earlier dates stay available in the date selector.</p>
+<p><strong>Forecasts</strong> use the last complete daily curve. With enough comparable readings, a regression model learns how much recent three-hour momentum helps predict the next report. It applies that adjustment for up to three hours and falls back to day-to-date pace if the test shows no improvement. Hourly sessions never enter the daily count.</p>
+<p><strong>Daily target</strong> starts with the December plan. Your selection changes your own comparison only. In Nerd mode, choose Adjusted to compare goals using confirmed results. Return to Original to restore your daily comparison.</p>
+<p><strong>Dashboard usage</strong> counts the first use of each feature per page load through this site’s request logs. These requests send only a fixed feature name, without cookies, user IDs or form contents. Global Privacy Control and Do Not Track disable these counts.</p>
+<label class="usageChoice"><input type="checkbox" id="usageOff"> Exclude this browser from feature counts</label>
+</details>
+</div>
+</main>
+<dialog id="ops" aria-labelledby="opsTitle">
+ <div class="row"><h2 id="opsTitle">Report health</h2><button id="opsClose" type="button" aria-label="Close report health"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <div id="opsNow"><strong id="opsHeadline"></strong><p id="opsAdvice"></p><button class="primary" id="opsNext" type="button"></button></div>
+ <dl>
+  <div><dt>Latest report</dt><dd><b id="opsCount"></b><span id="opsStamp"></span></dd></div>
+  <div><dt id="opsMtdLabel">Month to date</dt><dd><b id="opsTotal"></b><span id="opsBasis"></span></dd></div>
+  <div><dt>Import mode</dt><dd id="opsFeed"></dd></div>
+  <div><dt>Sync</dt><dd><b id="opsSync"></b><span id="opsChecked"></span></dd></div>
+ </dl>
+ <details id="opsAudit"><summary id="opsAuditTitle">Check coverage</summary>
+   <p id="opsDates"></p><p id="opsHours"></p><p id="opsRevision"></p>
+   <div class="opsTools"><button type="button" id="opsFix">Open Update tools</button><button type="button" id="opsLog">Export saved CSV</button></div>
+ </details>
+ <div class="opsTools" id="opsButtons"><button type="button" id="opsCheck">Check now</button><button type="button" id="opsCopy">Copy handover</button></div>
+ <p id="opsNotice" role="status"></p>
+ <textarea id="opsManual" readonly aria-label="Handover text" hidden></textarea>
+</dialog>
+<dialog id="widgetSheet" aria-labelledby="widgetTitle">
+ <div class="row"><h2 id="widgetTitle">Install District Ticker</h2><button id="closeWidget" aria-label="Close widget setup" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+ <div class="widgetSample" aria-label="Latest reported count">
+  <div class="row"><img src="/district-eoy-ticker/district.webp" width="82" height="23" alt="District"><span>App opens</span></div>
+  <strong id="sampleNumber"></strong><small id="sampleTime"></small>
+ </div>
+ <button id="installWidget" class="primary" type="button" hidden>Install District Ticker</button>
+ <p id="installationStatus" role="status" aria-live="polite"></p>
+ <div class="platforms" role="group" aria-label="Device">
+  <button type="button" id="forDesktop" aria-controls="desktopSetup">Laptop</button>
+  <button type="button" id="forApple" aria-controls="appleSetup">iPhone</button>
+  <button type="button" id="forAndroid" aria-controls="androidSetup">Android</button>
+ </div>
+ <div id="desktopSetup">
+  <h3>Keep the ticker on your desktop</h3>
+  <p id="desktopInstructions">In Chrome or Edge, choose Install in the address bar or browser menu. In Safari on Mac, choose File → Add to Dock.</p>
+  <button type="button" id="floatWidget" class="primary">Open floating ticker</button>
+  <p id="floatHelp"></p>
+ </div>
+ <div id="appleSetup" hidden>
+  <h3>Add to your Home Screen</h3>
+  <ol>
+   <li>In Safari, tap <strong>Share</strong> <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V2m-4 4 4-4 4 4M6 9H4v12h16V9h-2"/></svg> for this page.</li>
+   <li>Choose <strong>Add to Home Screen</strong>. Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+  </ol>
+  <p>The icon opens the compact ticker. The number refreshes while the ticker is open.</p>
+ </div>
+ <div id="androidSetup" hidden>
+  <h3>Add to your home screen</h3>
+  <p>In Chrome, tap <strong>⋮</strong> and choose <strong>Add to Home screen</strong> → <strong>Install</strong>. If only a shortcut is available, open the compact view below and add that page.</p>
+  <p>Tap the icon to see the latest count. The icon itself stays static.</p>
+ </div>
+ <div class="widgetActions">
+  <a href="/district-eoy-ticker/?widget=1" target="_blank" rel="noopener" id="compactView">Open compact view ↗</a>
+  <button id="copyCompact" type="button">Copy widget link</button>
+ </div>
+ <p id="widgetResult" role="status"></p><textarea id="manualWidget" aria-label="Select and copy" hidden readonly></textarea>
+ <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script src="ticker.js"></script>
+<!--
+Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+-->
+</body>
+</html>
