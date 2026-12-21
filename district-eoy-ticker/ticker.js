@@ -2715,9 +2715,10 @@ function createCompactWidget(hostDocument=document){
    }
    say('Model',model);say('Estimate',value);
    progress('Dec',plan.decObserved,monthGoal,'goal');
-   progress('Camp',plan.observed,campaignGoal,'plan');
+   // Match the Campaign card. The working plan has its own progress bar.
+   progress('Camp',plan.observed,planningCheckpoint,'goal');
    say('Note',plan.pending||inferred?'Provisional totals':'Daily unique opens');
-   node.setAttribute('aria-label',['District',status,label,unloaded?'':time,fmt(last.count)+' daily unique app opens',!current?el('Wait').textContent:'',model+' '+value,'December '+goalPct(plan.decObserved,monthGoal),'Campaign '+goalPct(plan.observed,campaignGoal),'Open dashboard'].filter(Boolean).join(' · '));
+   node.setAttribute('aria-label',['District',status,label,unloaded?'':time,fmt(last.count)+' daily unique app opens',!current?el('Wait').textContent:'',model+' '+value,'December '+goalPct(plan.decObserved,monthGoal),'Campaign '+el('Camp strong').textContent+' of 8 Cr planning goal','Open dashboard'].filter(Boolean).join(' · '));
  }
  const watcher=new MutationObserver(render);
  for(const id of ['clock','signalText','shared'])watcher.observe($(id),{childList:true,subtree:true,characterData:true});
