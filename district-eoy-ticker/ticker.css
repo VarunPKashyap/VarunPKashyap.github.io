@@ -176,7 +176,6 @@ button:disabled{opacity:.55;cursor:wait}
 #syncWarning{color:#ffdfaa;font-size:.8125rem;margin-top:10px}
 #monthGrid button.day{min-width:0;font-weight:400;border:0;outline:none}
 #monthGrid .day:hover{box-shadow:inset 0 0 0 1px #8b67d5}
-#monthGrid .day[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--navy)}
 #monthGrid .day:focus-visible{outline:2px solid var(--violet);outline-offset:1px}
 #dayDetail{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px;padding:13px 15px;border-radius:10px;background:#f6f4fc;margin:14px 0 10px;font-size:.9rem}
 #dayDetail strong:first-child{color:#5123ae}
@@ -325,7 +324,7 @@ main.wrap{padding-top:0}
 #hourPanel #hourNote{margin-top:15px}
 #outlook:not(.longList){flex:0}
 #outlook .hrow{flex:none;min-height:39px}
-#outlook .hrow.active{border-radius:7px;background:#f7f4ff;margin:0 -7px;padding:0 7px}
+#outlook .hrow.active{background:#f7f4ff}
 #priorPoint{margin-top:auto;font-size:.875rem;border-top:1px solid var(--line);padding-top:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted)}
 #priorPoint strong{color:var(--ink)}
 #priorPoint div{display:flex;gap:5px;flex-direction:column}
@@ -618,7 +617,6 @@ body.monthly:not(.wall) .hero{display:none}
 #planDays th:first-child{text-align:left;position:sticky;left:0;background:white}
 #planDays .current>*{background:#f7f5fe}#planDays .current th:first-child{background:#f7f5fe;color:#4b21ad}
 #monthGrid .day.projection{background:repeating-linear-gradient(132deg,#f9f8fd,#f9f8fd 6px,#f1eefb 6px,#f1eefb 9px);color:#5839a2}
-#monthGrid .day.todayCell{outline:1px solid #9564ff;outline-offset:-1px}
 #monthGrid .day.projection em{color:#6345a7;font-style:normal}
 #monthGrid .day.projection small{display:block}
 #monthGrid .day.projection strong{font-weight:600}
@@ -929,9 +927,9 @@ dialog input,dialog select,dialog textarea{font-size:1rem}
  #planDays{overflow:visible}
  #planDays table,#planDays tbody{display:block}
  #planDays table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- #planDays tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:11px 0 14px;gap:10px 2px;border-top:1px solid var(--line);align-items:start}
+ #planDays tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 12px;gap:12px 8px;border-top:1px solid var(--line);align-items:start}
  #planDays tbody tr.current{border-radius:12px;background:#f4f1fc;border-color:transparent}
- #planDays tbody td,#planDays tbody th:first-child{position:static;box-shadow:none;padding:0 4px;white-space:normal;font-size:.87rem;text-align:left;color:inherit;background:none;border:none;letter-spacing:-.025em;font-weight:550}
+ #planDays tbody td,#planDays tbody th:first-child{position:static;box-shadow:none;padding:0;white-space:normal;font-size:.87rem;text-align:left;color:inherit;background:none;border:none;letter-spacing:-.025em;font-weight:550}
  #planDays tbody td:before{display:block;content:attr(data-label);font-size:.75rem;letter-spacing:-.015em;color:#625b72;font-weight:450;margin-bottom:3px}
  #planDays tbody th:first-child{grid-column:1/-1;font-size:.92rem;font-weight:700}
  #planDays tbody .goalDetail{grid-column:2/4;display:grid;grid-template-columns:auto 1fr;gap:0 5px;align-items:center}
@@ -2287,7 +2285,7 @@ html[data-theme] #weekly button:hover{background:var(--slab)}
 html[data-theme] #monthGrid button.day{background:color-mix(in srgb,var(--brand) var(--heat,0%),var(--canvas));border:1px solid var(--hair);border-radius:6px;color:var(--ink)}
 html[data-theme] #monthGrid button.day.projection{background:repeating-linear-gradient(135deg,var(--canvas) 0 6px,var(--slab) 6px 10px);color:var(--ink);border:1px dashed var(--hair)}
 html[data-theme] #monthGrid button.day.projection em{color:var(--quiet)}
-html[data-theme] #monthGrid button.day[aria-pressed=true]{outline:2px solid var(--key);outline-offset:-2px}
+
 html[data-theme] #monthGrid button.day.todayCell{border-color:var(--key)}
 html[data-theme] #hourPanel .hrow{border-bottom:1px solid var(--hair);border-radius:0;padding-block:6px}
 html[data-theme] #hourPanel .hrow.active{background:var(--slab);color:var(--ink)}
@@ -2335,7 +2333,7 @@ html[data-theme] #dialog input:focus,html[data-theme] #dialog textarea:focus{out
 html[data-theme] #decPage .monthHero .workingRow #mtCr{color:var(--ink)}
 @media(max-width:640px){
  #resultsPanel #savedScores:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:0!important;margin:10px 0 6px}
- #resultsPanel #savedScores article[data-period]{display:grid!important;grid-template-columns:minmax(0,.85fr) minmax(0,1.55fr)!important;grid-template-rows:auto auto auto!important;align-items:start;gap:4px 8px!important;padding:13px 0!important;border:0;border-top:1px solid var(--hair);border-radius:0;background:transparent;min-width:0}
+ #resultsPanel #savedScores article[data-period]{display:grid!important;grid-template-columns:minmax(98px,.85fr) minmax(0,1.55fr)!important;grid-template-rows:auto auto!important;align-items:start;gap:4px 8px!important;padding:13px 0!important;border:0;border-top:1px solid var(--hair);border-radius:0;background:transparent;min-width:0}
  #resultsPanel #savedScores article[data-period] h3{grid-column:1;grid-row:1/3;display:flex!important;flex-wrap:wrap;align-items:center;align-content:start;margin:0!important;min-width:0;gap:2px;font-size:.9rem}
  #resultsPanel #savedScores article[data-period] h3 span{display:block;width:100%;margin:0;order:2;line-height:1.3;font-size:.76rem}
  #resultsPanel #savedScores article[data-period] h3 .mathInfo{order:1;margin-left:1px}
@@ -2418,7 +2416,7 @@ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)){grid-template-col
 body:not(.wall,.monthly) #hourPage:not(.noData){display:contents}
 body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) :is(#resultsPanel,#metrics,#hourPanel,#sessionSection){margin-top:var(--gutter)}
 #metrics{grid-area:metrics}
-#hourPanel{grid-area:forecast}
+#hourPanel{grid-area:forecast;align-self:start}
 #sessionSection{grid-area:sessions;align-self:start}
 #emptyDay{grid-area:empty}
 #resultsPanel{grid-area:actual}
@@ -2486,11 +2484,11 @@ html[data-theme=dark] #opensChart{--prior:#989eaf;--projected:#64d4b9;--goal:#d7
 #gapReview .reviewAction{color:var(--key)}
 #resultsPanel .row>div{display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:4px 12px;width:100%}
 #throughDate,#resultsNote{color:var(--quiet);font-size:.84rem;line-height:1.55;margin:0}
-#resultsPanel #savedScores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:22px 0 18px;padding:0;border:0}
-#savedScores article[data-period]{display:flex;flex-direction:column;justify-content:flex-start;border:0;border-radius:0;gap:0;background:none;padding:0 min(2vw,32px);min-width:0}
+#resultsPanel #savedScores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:22px 0 18px;padding:0;border:0;background:transparent}
+#savedScores article[data-period]{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:0;border-radius:0;gap:0;background:none;padding:0 min(2vw,32px);min-width:0}
 #savedScores article:first-child{padding-left:0}
 #savedScores article:last-child{padding-right:0}
-#savedScores h3{order:0;font-size:.94rem;line-height:1.45;letter-spacing:-.02em;display:flex;align-items:center;gap:2px;flex-wrap:wrap;color:var(--ink);margin:0}
+#savedScores h3{order:0;width:100%;font-size:.94rem;line-height:1.45;letter-spacing:-.02em;display:flex;align-items:center;gap:2px;flex-wrap:wrap;color:var(--ink);margin:0}
 #savedScores h3 span{font-weight:400;color:var(--quiet);font-size:.8rem;letter-spacing:-.01em;margin-left:auto;white-space:nowrap}
 #savedScores article strong{order:1;font-size:clamp(1.03rem,1.45vw,1.43rem);letter-spacing:-.04em;line-height:1.32;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px;margin:11px 0 5px}
 #savedScores article strong span{font-size:.82rem;color:inherit;padding:0;font-weight:500;letter-spacing:-.015em}
@@ -2604,8 +2602,9 @@ body.monthly #dayBoard{display:none}
  #depthMode button{padding:6px 12px;min-width:55px}
  #goToday,#jumpWeekly{order:3}
  #resultsPanel #savedScores{grid-template-columns:repeat(2,minmax(0,1fr))}
- #savedScores article[data-period]{padding:0 10px 12px 0}
- #savedScores article:nth-child(even){border-left:1px solid var(--hair);padding:0 0 12px 10px}
+ #savedScores article[data-period]{padding:0 16px 16px 0}
+ #savedScores article:nth-child(even){border-left:1px solid var(--hair);padding:0 0 16px 16px}
+ #savedScores article:nth-child(n+3){border-top:1px solid var(--hair);padding-block:16px 0}
  #savedScores article strong{flex-direction:row}
  #volumeReadout{display:grid;grid-template-columns:1fr auto;font-size:.81rem;gap:4px 10px;padding:10px 12px}
  #volumeDate{grid-row:1;grid-column:1}#volumeData{grid-row:2;grid-column:1/-1}#volumeTarget{grid-row:1;grid-column:2;text-align:right}#volumeGap{grid-row:3;grid-column:1/-1;margin:0}
@@ -2672,7 +2671,7 @@ body:not(.wall) .hero #reportHours{margin-bottom:0;height:auto;min-height:30px}
 #dailyBasis{background:none;margin:0 0 var(--gutter);padding:0;border:0;box-shadow:none}
 #savedScores article:first-child{border-left:0}
 #savedScores article:not(:first-child){border-left:1px solid var(--hair)}
-#savedScores article+article{border-top:0}
+#savedScores article:nth-child(2){border-top:0}
 #throughDate{border:0;padding:0}
 #savedScores .planMeter,#savedScores .planMeter:before,#savedScores .planMeter i{box-sizing:border-box}
 #dayBoard:has(#gapReview[open]) #opensChart #plot{flex-grow:0}
@@ -2697,7 +2696,7 @@ body:not(.wall) .hero .side #margin[data-tone=down]{color:var(--miss)}
 }
 @media(max-width:755px){
  #savedScores article:nth-child(3){border-left:0}
- nav .tabList{max-width:none;justify-self:stretch;display:grid;grid-template-columns:1fr 1.15fr;gap:12px}
+ nav .tabList{max-width:none;justify-self:stretch;display:grid;grid-template-columns:1fr 1fr;gap:12px}
  nav .actions>button#focus{display:inline-flex}
  nav .tabList button{width:100%}
  #dateSelect{field-sizing:content}
@@ -2706,7 +2705,7 @@ body:not(.wall) .hero .side #margin[data-tone=down]{color:var(--miss)}
 }
 @media(max-width:640px){
  #savedScores article:not(:first-child),#savedScores article:first-child{border-left:0;border-top:1px solid var(--hair)}
- #savedScores article[data-period] h3{justify-self:start}
+ #savedScores article[data-period] h3{justify-self:start;width:auto}
  #savedScores article[data-period] small{margin:0}
  #savedScores article strong{display:flex}
  #resultsPanel .row>div{align-items:flex-start}
@@ -2845,7 +2844,7 @@ body:not(.wall) #dayBoard .hero:has(#ratePath:not([hidden])) #activeTrack{margin
 #savedScores .down~.planMeter i{background:color-mix(in srgb,var(--miss) 50%,var(--canvas))}
 #savedScores .planMeter:after{height:12px;top:-3px}
 #resultsNote{line-height:1.5}
-#csvReview{background:none;margin:18px 0 -8px;border-top:1px solid var(--hair);padding-top:9px}
+#csvReview{background:none;margin:18px 0 -4px;border-top:1px solid var(--hair);padding-top:9px}
 #csvReview summary,#sessionSection summary{list-style:none;cursor:pointer;min-height:46px;display:grid;align-items:center;gap:12px;border:0;background:none;text-align:left}
 #csvReview summary{grid-template-columns:minmax(0,1fr) auto 12px;color:var(--ink);font-size:.92rem;line-height:1.5;letter-spacing:-.02em}
 #csvReview summary::-webkit-details-marker{display:none}
@@ -2994,6 +2993,7 @@ body:not(.wall) #signal.wrap{min-height:72px;padding-block:14px}
 body:not(.wall) nav .actions #edit{border-radius:32px;padding-inline:19px}
 body:not(.wall) .dateControl{border:0;background:none;box-shadow:none}
 body:not(.wall) .dateControl svg:first-child{left:0;color:var(--quiet)}
+body:not(.wall) .dateControl svg:last-child{right:2px}
 body:not(.wall) #dateSelect{font-size:.96rem;padding-left:26px;padding-right:26px;font-weight:600;letter-spacing:-.025em}
 body:not(.wall) :is(#depthMode,#modes,.planSwitch){border-radius:30px;background:var(--slab);padding:3px;border:0;gap:0}
 body:not(.wall) :is(#depthMode,#modes,.planSwitch) button{background:none;border:0;font-size:.83rem;font-weight:500;color:var(--quiet);border-radius:30px;padding:6px 15px;min-height:30px}
@@ -3237,7 +3237,8 @@ body:not(.wall) #dayBoard #activeTrack .row #targetLabel{color:var(--quiet)}
 }
 
 #decPage .forecastGrid :is(#campGap,#workingGap,#decGap){display:block;line-height:1.5;text-wrap:pretty}
-#decPage .forecastGrid #workingGap{margin-top:4px}
+#decPage .forecastGrid>div{grid-template-columns:minmax(0,1fr);align-content:start;row-gap:7px}
+#decPage .forecastGrid #workingGap{margin-top:0}
 
 #volumeBrowse{display:inline-flex;align-items:center;gap:4px;max-width:100%}
 #volumeBrowse #volumeDate{text-align:center;min-width:6.7em}
@@ -3264,11 +3265,11 @@ body.nerd #supplyBlocks .weekRoute span{display:none}
 #opensChart #tip p{margin-top:4px}
 @media(max-width:540px){
  #weekPanel .weekHeader{display:none}
- #weekPanel .weekLegend{font-size:.755rem;gap:6px 10px;margin-block:14px}
+ #weekPanel .weekLegend{font-size:.755rem;gap:6px 10px;margin:14px 0}
  #weekPanel #weekly{border-radius:14px;overflow:visible;background:none}
- html[data-theme] #weekPanel #weekly button{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 6px;padding:13px 10px;margin:7px 0;border:1px solid transparent;border-radius:14px;font-size:clamp(.79rem,3.5vw,.94rem);text-align:left;align-items:start}
+ html[data-theme] #weekPanel #weekly button{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 6px;padding:14px 12px;margin:8px 0;border:1px solid transparent;border-radius:14px;font-size:clamp(.79rem,3.5vw,.94rem);text-align:left;align-items:start}
  html[data-theme] #weekPanel #weekly button[aria-pressed=true]{background:var(--tint);border-color:color-mix(in srgb,var(--key) 42%,transparent)}
- #weekPanel #weekly button>span:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-size:.91rem;color:var(--ink)}
+ #weekPanel #weekly button>span:first-child{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;font-size:.91rem;color:var(--ink)}
  #weekPanel #weekly button>span:first-child small{font-weight:460;color:var(--quiet);margin:0}
  #weekPanel #weekly button>span:nth-child(2):before{content:'Reported'}
  #weekPanel #weekly button>span:nth-child(3):before{content:'Goal'}
@@ -3329,7 +3330,141 @@ body:not(.nerd,.wall) #depthInvite{justify-content:flex-start;gap:0 16px;line-he
 nav #shareList{width:min(250px,calc(100vw - 28px));padding:7px;border:1px solid var(--hair);background:var(--canvas);box-shadow:0 12px 40px #1412211a,0 3px 12px #1412210b;border-radius:18px}
 #shareHeading,#shareList #sharePreview{white-space:normal;text-align:left;line-height:1.42;letter-spacing:-.012em}
 #shareHeading{font-weight:650;font-size:.9rem;padding:8px 11px 7px;color:var(--ink)}
-#shareList #sharePreview{color:var(--quiet);font-size:.81rem;margin:0 4px 6px;padding:10px;background:var(--surface);border-radius:10px}
-#shareList :is(#exportCsv,#campaignCsv){border-top:1px solid var(--hair);border-radius:0;margin-top:4px}
+#shareList #sharePreview{color:var(--quiet);font-size:.81rem;margin:0 0 6px;padding:10px 11px;background:var(--surface);border-radius:11px}
+#shareList button{border:0;border-radius:11px;background:transparent}
+#shareList button:focus-visible{outline-offset:-2px}
+#shareList :is(#exportCsv,#campaignCsv){position:relative;margin-top:9px}
+#shareList :is(#exportCsv,#campaignCsv):before{content:"";position:absolute;inset:-5px 11px auto;border-top:1px solid var(--hair);pointer-events:none}
 #shareList button:hover,#shareList button:focus-visible{background:var(--tint);color:var(--key)}
 #shareList svg{color:var(--quiet)}
+
+/* Align the first and last columns with the headings in adjacent panels. */
+#dayBoard #metrics .measure{justify-content:flex-start;padding:0 min(2vw,32px)}
+@media(max-width:920px){#dayBoard #metrics .measure{padding-inline:13px}}
+@media(max-width:755px){
+ #metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dayBoard #metrics .measure{padding-inline:clamp(12px,3vw,16px)}
+ #dayBoard #metrics .measure:nth-child(3){border-left:0}
+ #dayBoard #metrics .measure:nth-child(n+3){border-top:1px solid var(--hair)}
+}
+#metrics .measure>span{display:flex;align-items:center;line-height:1.4}
+#metrics .measure>span .mathInfo{flex:none;margin-right:0}
+#dayBoard #metrics .measure:first-child{padding-left:0}
+#dayBoard #metrics .measure:last-child{padding-right:0}
+@supports (grid-template-rows:subgrid){
+ #metrics .measure{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 3}
+}
+@media(max-width:755px){
+ #dayBoard #metrics .measure:nth-child(odd){padding-left:0}
+ #dayBoard #metrics .measure:nth-child(even){padding-right:0}
+ #dayBoard #metrics .measure:nth-child(-n+2){padding-bottom:15px}
+ #dayBoard #metrics .measure:nth-child(n+3){padding-top:15px}
+}
+#hourPanel .hrow{padding-inline:9px}
+#hourPanel #outlook .hrow.active{border-radius:9px;border-bottom-color:transparent}
+#hourPanel .hhead{margin-bottom:5px}
+#hourPanel .hhead:has(+.longList){padding-right:15px;overflow:hidden;scrollbar-width:thin}
+#hourPanel :is(.hhead:has(+.longList),#outlook.longList){scrollbar-gutter:stable}
+:is(#sessionSection,#csvReview,#accuracy,.foot) summary{border-radius:8px}
+@media(min-width:861px){
+ @container(min-width:296px){#sessionSection .sLabel{font-size:1.26rem;letter-spacing:-.044em;line-height:1.35}}
+}
+#accuracy summary{padding:12px 0}
+#accuracy[open] p{margin:0 0 14px}
+#priorPoint{margin-top:4px}
+#throughDate,#resultsNote,#csvReview summary small,#scenarioNote,#paceTotals,#paceFoot,#weekTargetText,#modeCopy,#metrics small{ text-wrap:pretty }
+#mtdCaption,#tip p{text-wrap:pretty}
+#eta{text-wrap:balance}
+@media(max-width:640px){
+ #throughDate{text-wrap:balance}
+ #hourPanel .hrow{padding-inline:7px}
+ #hourPanel .hhead:has(+.longList){padding-right:13px}
+}
+
+/* The labels, values and notes line up even when one description wraps. */
+#decPage .nextMove{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:start}
+#decPage .nextMove>div>span{display:flex;align-items:start;min-height:0;line-height:1.4;text-wrap:pretty}
+#decPage .nextMove #actionTitle{display:inline;min-height:0;line-height:inherit}
+#decPage .nextMove .mathInfo{flex:none;margin:-3px 0 -3px 2px}
+#decPage .nextMove strong{margin:0}
+#decPage .nextMove small{margin:0;line-height:1.45;text-wrap:pretty}
+#decPage #reviewGoal{align-self:center}
+body:not(.nerd) #decPage .nextMove{grid-template-columns:repeat(2,minmax(0,1fr))}
+@supports (grid-template-rows:subgrid){
+ #decPage .nextMove{row-gap:5px}
+ #decPage .nextMove>div{display:grid;grid-row:span 3;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr)}
+ #decPage #reviewGoal{grid-row:span 3}
+}
+@media(max-width:1000px){
+ #decPage .nextMove{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+ #decPage #reviewGoal{margin-top:8px;grid-row:auto}
+}
+@media(max-width:370px){
+ body #decPage .nextMove,body:not(.nerd) #decPage .nextMove{grid-template-columns:1fr;row-gap:12px}
+ #decPage .nextMove>div{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-row:auto;grid-template-rows:auto;align-items:center;gap:4px 10px}
+ #decPage .nextMove small{grid-column:1/-1}
+ #decPage #reviewGoal{margin:0}
+}
+
+/* Give each selection one contour, with a separate keyboard focus indicator. */
+#weekPanel #modeCopy,#weekDetails>#planDays+p{margin-top:12px}
+#weekPanel .weekNav{gap:7px}
+#goalAdjustments #carryTitle{display:inline-block;max-width:calc(100% - 30px);vertical-align:top;text-wrap:pretty}
+#goalAdjustments .mathInfo{vertical-align:top;margin-top:-2px}
+#decPage :is(#scenario,#periodBasis){
+ appearance:none;max-width:100%;padding:8px 36px 8px 13px;border-radius:11px;
+ color:var(--ink);border:1px solid var(--hair);background:var(--canvas) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%237e7e89' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center/16px
+}
+@media(max-width:435px){#decPage #scenario{width:100%}}
+@media(forced-colors:active){#decPage :is(#scenario,#periodBasis){appearance:auto;background-image:none;padding-right:10px}}
+#weekPanel .weekNav button{min-width:44px;border-radius:11px}
+#weekPanel #weekly button:focus-visible,#monthGrid button.day:focus-visible{outline-offset:1px;position:relative;z-index:1}
+#monthGrid button.day.todayCell{border-style:solid}
+#monthGrid button.day[aria-pressed=true]{border:1px solid var(--key);box-shadow:inset 0 0 0 1px var(--key)}
+#dayDetail{background:var(--tint);border-radius:12px;padding:13px 14px}
+@media(max-width:390px){
+ #monthGrid{margin-inline:-6px}
+ #monthGrid .day.projection small{font-size:clamp(.61rem,2.7vw,.7rem);letter-spacing:-.035em}
+}
+@media(max-width:735px){
+ #monthGrid .day:not(.waiting,.partial){justify-content:flex-start;padding-top:24px;gap:3px}
+}
+@media(min-width:541px){
+ #weekPanel .weekHeader,#weekPanel #weekly button{column-gap:10px;padding-inline:clamp(10px,1.5vw,16px)}
+ #weekPanel .weekHeader{border-inline:1px solid transparent}
+ #weekPanel .weekLegend{margin-inline:calc(clamp(10px,1.5vw,16px) + 1px)}
+ #weekPanel #weekly{background:transparent}
+ #weekPanel #weekly button{background:none;margin:0;border-radius:0}
+ #weekPanel #weekly button:is(:hover,[aria-pressed=true]){background:var(--slab);border-radius:14px;border-color:transparent}
+ #weekPanel #weekly button[aria-pressed=true]{background:var(--tint);border-color:color-mix(in srgb,var(--key) 32%,transparent)}
+ #weekPanel #weekly button:is(:hover,[aria-pressed=true])+button:not([aria-pressed=true]){border-top-color:transparent}
+}
+@media(max-width:540px){
+ #weekPanel #weekly button{background:color-mix(in srgb,var(--canvas) 94%,var(--surface))}
+ #weekPanel #weekly button .weekViz{margin-top:3px}
+}
+@media(min-width:736px){
+ #planDays th:first-child{background:var(--surface);box-shadow:none}
+ #planDays tr.current>*{background:var(--tint);border-bottom-color:transparent}
+ #planDays tbody tr:not(.current):hover>*{background:var(--slab)}
+ #planDays tr.current th:first-child{border-radius:10px 0 0 10px;box-shadow:none}
+ #planDays tr.current td:last-child{border-radius:0 10px 10px 0}
+}
+@media(max-width:735px){
+ #planDays tbody tr:not(:has(.goalDetail)){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #planDays tbody tr.current{background:var(--tint)}
+ #planDays tbody tr.current+tr{border-color:transparent}
+ #planDays tbody tr>:is(th:first-child,td){background:transparent}
+ #planDays tbody tr.current th:first-child{color:var(--key)}
+ #planDays tbody .goalDetail small{overflow-wrap:anywhere}
+}
+@media(max-width:420px){
+ #planDays tbody tr:not(:has(.goalDetail)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.foot>details[open]{flex-basis:100%;border-top:1px solid var(--hair);padding-top:12px}
+.foot>details[open] summary{text-align:left}
+.foot>details[open] :is(p,.usageChoice){margin-inline:0;max-width:80ch}
+@media(max-width:800px){
+ .foot #opsLink{padding-left:0}
+ .foot>details[open]{margin-top:8px}
+}
