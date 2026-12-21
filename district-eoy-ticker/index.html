@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=review12">
+<link rel="stylesheet" href="ticker.css?v=viewers1">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -292,7 +292,7 @@
 <p><strong>Daily updates</strong> use the exact daily and MTD counts in the All Cities row. The dashboard recalculates following days while preserving independent confirmed closes. Individual city rows stay on your device.</p>
 <p><strong>Midnight</strong> starts a new day. To confirm a close, select the previous date, choose Final count and enter the actual daily total. Earlier dates stay available in the date selector.</p>
 <p><strong>Forecasts</strong> use the last complete daily curve. With enough comparable readings, a regression model learns how much recent three-hour momentum helps predict the next report. It applies that adjustment for up to three hours and falls back to day-to-date pace if the test shows no improvement. Hourly sessions never enter the daily count.</p>
-<p><strong>Daily target</strong> starts with the December plan. Your selection changes your own comparison only. In Nerd mode, choose Adjusted to compare goals using confirmed results. Return to Original to restore your daily comparison.</p>
+<p><strong>Daily target</strong> starts with the December plan. Your selection changes your own comparison only. In Nerd mode, choose Adjusted to compare goals using confirmed results. Choose Original to see the planned target for this visit. Your saved personal target stays on this device.</p>
 <p><strong>Dashboard usage</strong> counts the first use of each feature per page load through this site’s request logs. These requests send only a fixed feature name, without cookies, user IDs or form contents. Global Privacy Control and Do Not Track disable these counts.</p>
 <label class="usageChoice"><input type="checkbox" id="usageOff"> Exclude this browser from feature counts</label>
 </details>
@@ -355,7 +355,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=review12"></script>
+<script src="ticker.js?v=viewers1"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

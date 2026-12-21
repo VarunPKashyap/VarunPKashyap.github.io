@@ -2533,11 +2533,18 @@ body.monthly #dayBoard{display:none}
 #volumeBars,.volumeDates{display:grid;grid-template-columns:repeat(41,minmax(0,1fr));position:relative}
 #volumeBars{height:clamp(156px,16vw,233px);cursor:crosshair;touch-action:pan-y;border-radius:3px}
 #volumeBars span{position:relative}
-#volumeBars span.picked{background:var(--tint);border-radius:5px 5px 0 0}
+/* A fine guide connects the selected date to its bar, even when all 41 days fit on a phone. */
+#volumeBars span.picked{
+ background:linear-gradient(var(--key),var(--key)) center top / 1px calc(100% - var(--projected)) no-repeat,
+            color-mix(in srgb,var(--brand) 11%,transparent);
+ border-radius:5px 5px 0 0
+}
+#volumeBars span.picked b{background:color-mix(in srgb,var(--brand) 38%,var(--ink))}
+#volumeBars span.picked i{box-shadow:inset 0 0 0 1.25px var(--key)}
 #volumeBars span :is(i,b,em){position:absolute;left:16%;right:16%;bottom:0;height:var(--projected);border-radius:4px 4px 0 0}
 #volumeBars span b{height:var(--saved);background:var(--brand)}
 #volumeBars span em{bottom:var(--mark);height:2px;border-radius:2px;left:9%;right:9%;background:var(--ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--canvas) 70%,transparent)}
-#volumeBars .picked:before{content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);background:var(--key);width:5px;height:5px;border-radius:50%}
+#volumeBars .picked:before{content:"";position:absolute;top:-3px;left:50%;transform:translateX(-50%);background:var(--key);width:6px;height:6px;border-radius:50%}
 .volumeDates{height:33px;text-align:center;align-items:end;font-size:.79rem;line-height:1.5;color:var(--quiet)}
 .volumeDates span{white-space:nowrap;justify-self:center}
 .volumeDates span:nth-child(2){grid-column:7}.volumeDates span:nth-child(3){grid-column:14}.volumeDates span:nth-child(4){grid-column:21}.volumeDates span:nth-child(5){grid-column:28}.volumeDates span:nth-child(6){grid-column:35}.volumeDates span:nth-child(7){grid-column:41}
