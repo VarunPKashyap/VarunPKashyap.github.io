@@ -642,10 +642,16 @@ function renderForecastContext(){
  // Keep an old forecast clearly dated and avoid comparing a stale pace.
  let note=line+' · Forecast uses the '+basis;
  if(projected!==null&&pace.recent!==null&&pace.left&&perSec(pace.recent)!==perSec(pace.needed)&&perSec(projected)!==perSec(pace.needed)){
-   if(pace.recent>pace.needed&&projected<pace.needed)note=at+' forecast · Recent pace beats the required rate. The '+basis+' suggests a slower finish.';
-   if(pace.recent<pace.needed&&projected>pace.needed)note=at+' forecast · Recent pace is below the required rate. The '+basis+' suggests a pickup.';
+   if(pace.recent>pace.needed&&projected<pace.needed)note='Recent pace is above the required rate. The '+basis+' suggests a slower finish.';
+   if(pace.recent<pace.needed&&projected>pace.needed)note='Recent pace is below the required rate. The '+basis+' suggests a pickup.';
  }
  $('forecastContext').innerHTML=note;
+ const context=$('forecastContext');
+ if(pace){
+   $('ratePath').append(context);
+ }else{
+   $('comparison').after(context);
+ }
  $('forecastStamp').innerHTML='<b>Past estimates</b> · Based on the '+at+' report.';
 }
 function hours(t){
@@ -741,11 +747,11 @@ function paintPace(){
  $('ratePath').classList.toggle('withGoal',!!left);
  $('ratePath').style.setProperty('--needed', (scale?100*needed/scale:0)+'%');
  const clock=timeLabel(anchor.t);
- writeText('paceAsOf',clock+' IST report');
+ writeText('paceAsOf','As of '+clock+' IST');
  writeText('recentLabel',recent===null?'Recent':elapsed%60?'Recent':'Last '+elapsed/60+' min');
  writeText('rateFrom',recent===null?(elapsed>5400?'Reports over 90 min apart':'Needs two reports'):timeLabel(from)+' – '+clock);
  $('rateFrom').classList.toggle('missingRate',recent===null);
- writeText('needLabel',left?'Needed':'Target');
+ writeText('needLabel',left?'Needed to hit target':'Target');
  if(!left)writeText('ratePace',goal?'Reached':'Covered');
  writeText('neededFrom',clock+(left?' – midnight':' report'));
 }
@@ -782,7 +788,11 @@ function tick(force=false){
  $('margin').textContent=!goal?'Period goal covered':p.close===null?'Needs a report from 8 AM or later':targetDiff===0?'On target':fmt(Math.abs(targetDiff))+(targetDiff>=0?' above target':' below target');
  $('margin').dataset.tone=!goal||p.close===null||oldForecast()||!targetDiff?'':targetDiff>0?'up':'down';
  const basis=inferredClose(anchor)?'Inferred ':!reported?'Reported ':'';
- $('pct').textContent=goal?basis+(100*anchor.count/goal).toFixed(1)+'%':'Covered';
+ const attained=goal?100*anchor.count/goal:100;
+ const dialLabel=inferredClose(anchor)?'Inferred':final?'Final':'Reported';
+ writeText('goalBasis',dialLabel);
+ $('pct').textContent=goal?(document.body.classList.contains('wall')?basis:'')+attained.toFixed(1)+'%':'Covered';
+ if(force||lastTick<0)$('progressCopy').style.setProperty('--completion',Math.min(100,attained)+'%');
  $('gap').textContent=!goal?'':(gap>0?fmt(gap)+(final?' short':' to go'):gap===0?(inferredClose(anchor)?'On target (est.)':'Target reached'):fmt(-gap)+' ahead');
  $('bar').style.width=(goal?Math.min(100,100*p.count/goal):100)+'%';
  $('reportedFill').style.width=(goal?Math.min(100,100*anchor.count/goal):100)+'%';
@@ -1696,6 +1706,7 @@ function drawTarget([pct,amount,bar,fill,rest],value,goal,final,pending){
  $(bar).setAttribute('aria-valuenow',bounded.toFixed(2));
  $(bar).setAttribute('aria-valuetext',(pending?'Provisional · ':'')+label+' · '+fmt(value)+' of '+fmt(goal)+' opens');
  $(fill).style.width=bounded+'%';
+ $(bar).style.setProperty('--completion',bounded+'%');
 }
 function outlookText(id,total,goal){
  const gap=total-goal;
@@ -2825,10 +2836,10 @@ function explainNumber(node){
    const expected=expectedPace(data);
    const result=['Unique opens per second',recent===null?'Recent pace needs two reports within 90 minutes.':timeLabel(from)+' to '+timeLabel(anchor.t)+' IST · '+fmt(added)+' new daily opens ÷ '+fmt(elapsed)+' seconds ≈ '+perSec(recent)+'/sec.'];
    if(expected!==null)result.push('Forecast · '+fmt(Math.round(expected*seconds))+' estimated additions ÷ '+fmt(seconds)+' seconds from the report to midnight ≈ '+perSec(expected)+'/sec.');
-   result.push(left?'Needed · '+fmt(left)+' opens left ÷ '+fmt(seconds)+' seconds until midnight ≈ '+perSec(needed)+'/sec. The tick marks this rate.':'The target was covered at the last report.');
+   result.push(left?'Needed · '+fmt(left)+' opens left ÷ '+fmt(seconds)+' seconds until midnight ≈ '+perSec(needed)+'/sec. Each bar uses the same scale. The mark shows the required rate.':'The target was covered at the last report.');
    return result;
  }
- if(key==='goal')return ['Daily goal',!goal?'The remaining goal is covered.':!anchor?'Waiting for the first report.':fmt(anchor.count)+(inferredClose(anchor)?' inferred':' reported')+' ÷ '+fmt(goal)+' goal = '+(100*anchor.count/goal).toFixed(1)+'%. Stripes show estimated progress beyond the last report. The marker shows the estimated finish when it falls short.',showingAdjusted()?'The outstanding goal is split across open dates in proportion to their original goals.':'A personal goal changes this comparison only. The estimated crossing time uses the forecast curve.'];
+ if(key==='goal')return ['Daily goal',!goal?'The remaining goal is covered.':!anchor?'Waiting for the first report.':fmt(anchor.count)+(inferredClose(anchor)?' inferred':' reported')+' ÷ '+fmt(goal)+' goal = '+(100*anchor.count/goal).toFixed(1)+'%. The ring shows progress at the report time. It excludes the live estimate and fills up to 100%.',showingAdjusted()?'The outstanding goal is split across open dates in proportion to their original goals.':'A personal goal changes this comparison only. The estimated crossing time uses the forecast curve.'];
  if(key==='chart')return ['Comparing opens','Last match finds the latest time both days reported. We divide the difference by the prior day’s count. Times up to 15 minutes apart appear without a percentage.','≈ means estimated. A gap over 2½ hours breaks the line. '+(hasForecast(anchor)?'The dashed line uses '+shortDate(referenceDay)+' pace from the '+timeLabel(anchor.t)+' IST report. ':'')+'The grey line shows the previous day. Tap or hover to inspect.'];
  if(key==='hours')return ['Hourly totals','Added is the change in cumulative daily opens since the previous row. The first forecast interval begins at the last report, so it may be shorter than an hour.','Past forecasts stay estimates. A later report replaces the forecast for that time.'];
  if(key==='sessions')return ['Session changes','Percent changes use the comparison counts supplied with that report. They can differ from earlier readings. CSV-only hours have no supplied comparisons. Sessions are separate from daily unique opens.'];
