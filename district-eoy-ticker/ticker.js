@@ -316,7 +316,7 @@ const fitOpenPace=(()=>{
      if(cache.size>64)cache.clear();
      cache.set(k,calculate(a));
    }
-   // A stale ticker pauses at the report. Its as-of forecast never changes
+   // The counter can follow the curve. The as-of forecast never changes
    // just because wall time advances or the user switches dashboard days.
    return cache.get(k);
  };
@@ -535,6 +535,7 @@ function showCloseReview(){
    (x.n?'<span>Mean absolute error · '+fmt(x.mae)+'</span><span>Bias · '+signed(x.bias)+'</span><span>Simple pace · '+fmt(x.base)+' error, '+signed(x.baseBias)+' bias</span>':'No matching reports')+'</p>').join('');
  box.innerHTML=header+'<div class="checkPair">'+cards+'</div><p>Uses the latest reading in the first 15 minutes of each hour from 19 Dec. Both methods use the same cutoff. Positive bias means the estimate ran high. Corrections and late entries can change this replay.</p>';
 }
+let lastOverdue=false;
 function setupDay(reset=true){
  extra=allReports.filter(a=>dayOf(a)===selectedDay);
  anchor=latestFor(selectedDay);
@@ -574,10 +575,12 @@ function setupDay(reset=true){
  $('staticState').hidden=!!hasForecast(anchor);
  $('staticState').textContent=!anchor?'Awaiting first report':anchor.t===86400?'Final':'Reported';
  if(reset){activeDay=selectedDay;reported=selectedDay<calendarToday()||selectedDay===reportedDay;prev='';}
- if(!hasForecast(anchor)||overdue())reported=true;
- if(overdue()){
-   $('modes').hidden=true;$('staticState').hidden=false;
-   $('staticState').textContent=hasForecast(anchor)?'Estimate paused':anchor?'Report overdue':'First report overdue';
+ // Freshness governs warnings and measured rates, not the existing estimate.
+ // With a valid reading the estimate follows the same projected curve until IST midnight.
+ lastOverdue=overdue();
+ if(!hasForecast(anchor))reported=true;
+ if(lastOverdue&&!hasForecast(anchor)){
+   $('staticState').textContent=anchor?'Report overdue':'First report overdue';
    $('staticState').classList.add('late');
  }
  $('dayTargets').hidden=!!anchor;
@@ -633,7 +636,7 @@ function notice(text){
 }
 let reported=false,prev='',reportedDay=null;
 function changeMode(showReported){
- // A pause forces Reported temporarily. Remember only an explicit choice on this day.
+ // Remember only an explicit choice on this day.
  if(selectedDay===calendarToday())reportedDay=showReported?selectedDay:null;
  reported=showReported;
  $('modeEst').setAttribute('aria-pressed',String(!reported));
@@ -675,7 +678,7 @@ function renderForecastContext(){
  $('forecastContext').hidden=!forecast;
  $('forecastStamp').hidden=!stale;
  if(!forecast)return;
- const line=(stale?'<b>'+(overdue()?'Forecast paused':'Day ended')+' · </b>':'')+at+' report';
+ const line=(stale?'<b>'+(overdue()?'Report overdue':'Day ended')+' · </b>':'')+at+' report';
  const basis=shortDate(referenceDay)+' pattern';
  const pace=secondPace(goal);
  const projected=expectedPace(pace);
@@ -803,7 +806,7 @@ function paintPace(){
 function tick(force=false){
  const t=now();
  // Reported, pre-8 AM and empty views also cross the freshness boundary.
- if(!force&&overdue()!==$('staticState').classList.contains('late')){setupDay(false);return}
+ if(!force&&overdue()!==lastOverdue){setupDay(false);return}
  if(!force&&(lastTick===t||(reported&&lastTick>=0)))return;
  if(!anchor){
     prev='';$('ratePath').hidden=true;
@@ -820,6 +823,7 @@ function tick(force=false){
  $('todayLabel').textContent=(inferredClose(anchor)?'Inferred daily unique opens':final?'Daily unique app opens':reported?'Reported daily unique opens':'Estimated daily unique opens');
  digits(p.count);
  $('speed').hidden=false;
+ $('speed').toggleAttribute('data-projected',lastOverdue&&!reported);
  const pending=anchor.mtd===null;
  $('mtdTitle').textContent=pending?'Minimum MTD':!final&&anchor.reportedMtd?'Reported MTD':fullMonth(selectedDay)+' to date';
  $('mtd').textContent=fmt(pending?floorThrough(selectedDay):sourcedMtd(anchor));
@@ -854,9 +858,9 @@ function tick(force=false){
     const compare=anchor.t-first<=9000&&(selectedDay===18?first>=seed.t:hasForecast(earlier)&&prior>0);
     const diff=compare?anchor.count-project(earlier,anchor.t).count:null;
     $('rate').textContent=final?'Confirmed':reported?first?'+'+fmt(since)+' in '+((anchor.t-first)/60)+' min':'First report':ended?'Day ended':'Est. '+p.rate.toFixed(1)+' opens/sec';
-    $('last').innerHTML=final?'Full day · '+longDate(selectedDay):reported?(diff===null?(first?'Since '+timeLabel(first):'Daily count to date'):diff===0?'In line with the replayed forecast':fmt(Math.abs(diff))+(diff>0?' above':' below')+' the replayed forecast'):'<span class="reportRef">Last report <strong>'+fmt(anchor.count)+'</strong></span> <time>at '+timeLabel(anchor.t)+'</time><span id="reportAge"></span>';
+    $('last').innerHTML=final?'Full day · '+longDate(selectedDay):reported?(diff===null?(first?'Since '+timeLabel(first):'Daily count to date'):diff===0?'In line with the replayed forecast':fmt(Math.abs(diff))+(diff>0?' above':' below')+' the replayed forecast'):'<span class="reportRef">Last report <strong>'+fmt(anchor.count)+'</strong></span> <time>at '+timeLabel(anchor.t)+' IST</time><span id="reportAge"></span>';
     if(ended&&!final)$('last').innerHTML+=' · Final pending';
-    if(overdue()){
+    if(lastOverdue&&reported){
       $('last').textContent=forecast?'':'Waiting for a report from 8 AM IST or later.';
       const paired=first>0&&prior>0&&first<anchor.t&&anchor.t-first<=5400&&since>=0;
       if(forecast&&paired){
@@ -868,14 +872,16 @@ function tick(force=false){
     $('status').textContent=final?'Final count for '+shortDate(selectedDay)+'.':ended?'Day ended. The final count is pending.':(reported?'Showing saved totals.':'Estimate updates every second.')+(selectedDay>18&&forecast?' Forecast uses the '+shortDate(referenceDay)+' pattern.':'');
     const eta=forecast?crossingTime(anchor,goal):null;
     $('eta').textContent=final||!goal?'':anchor.count>=goal?'Reached by '+timeLabel(anchor.t):!forecast?'':eta===null?'Projected '+goalPct(p.close,goal,1)+' of target':'Estimated target crossing · '+timeLabel(Math.round(eta/60)*60);
-    if(overdue())$('status').textContent=forecast?'Estimate paused after 75 minutes without a new report.':'Report overdue. The forecast needs a reading from 8 AM IST or later.';
+    if(lastOverdue)$('status').textContent=!forecast?'Report overdue. The forecast needs a reading from 8 AM IST or later.':
+      reported?'Report overdue. Select Estimate to follow the projected count.':
+      'Report overdue. The counter follows the estimate from '+timeLabel(anchor.t)+' IST. Reported totals stay fixed until the next update.';
     if(anchor.source==='daily'||anchor.source==='published'){
       $('staticState').textContent='Verified close';
       $('rate').textContent='All Cities';
       $('last').textContent=sourceName(anchor)+' · '+longDate(selectedDay);
     }else if(anchor.source==='corrected'){
       if(final)$('staticState').textContent='Corrected close';
-      $('status').textContent='Saved by an editor. '+(overdue()?'Estimate paused until the next report.':'');
+      $('status').textContent='Saved by an editor. '+(lastOverdue?$('status').textContent:'');
     }
     if(anchor.source==='balance'){
       $('staticState').textContent='Inferred close';
@@ -890,7 +896,7 @@ function tick(force=false){
  }
  if(!reported&&!ended&&anchor&&t-anchor.t>=3600){
     const elapsed=Math.floor((t-anchor.t)/60);
-    if($('reportAge'))writeText('reportAge',' · '+elapsed+' min ago');
+    if($('reportAge'))writeText('reportAge',' · '+Math.floor(elapsed/60)+'h '+elapsed%60+'m ago');
  }
  lastTick=t;
 }
@@ -1248,7 +1254,7 @@ function mergeShared(result){
  const changed=result.version!==version;
  version=result.version;canUndo=!!result.canUndo;
  if(changed){
-   const cold=!hasForecast(anchor)||overdue()||$('staticState').classList.contains('late');
+   const cold=!hasForecast(anchor)||overdue()||lastOverdue;
    previewPlan=false;
    acceptReports(result.reports);
    setupDay(cold);
@@ -3150,7 +3156,7 @@ function explainNumber(node){
  if(key==='forecast'||key==='daily'){
    if(!anchor)return ['Waiting for data','The first report sets the daily count. The midnight estimate needs a reading from 8 AM IST or later.'];
    if(inferredClose(anchor))return ['Inferred close','The following month-to-date report implies this daily count. A dated close is still needed before it can guide the forecast.'];
-   if(key==='daily')return ['Daily unique opens','Each user counts once per IST day, even with multiple sessions.'+(overdue()&&$('last').querySelector('strong')?' The increase compares the two latest cumulative reports.':''),close?'The daily close is saved.':reported?'Showing the saved count at '+timeLabel(anchor.t)+' IST.'+(overdue()?' Live estimates pause after 75 minutes without a report.':''):'The ticker adds estimated opens since the last report. It resets at midnight IST.'];
+   if(key==='daily')return ['Daily unique opens','Each user counts once per IST day, even with multiple sessions.'+(reported&&overdue()&&$('last').querySelector('strong')?' The increase compares the two latest cumulative reports.':''),close?'The daily close is saved.':reported?'Showing the saved count at '+timeLabel(anchor.t)+' IST.'+(overdue()&&hasForecast(anchor)?' Switch to Estimate for the projected count.':''):overdue()?'The last report was '+fmt(anchor.count)+' at '+timeLabel(anchor.t)+' IST. The counter follows the projected curve. MTD and progress use saved reports only.':'The ticker adds estimated opens since the last report. It resets at midnight IST.'];
    if(close)return ['Daily target','The day has ended. Compare the daily count to the selected goal below.'];
    if(!hasForecast(anchor))return ['Forecast pending','An estimate needs a positive daily count from 8 AM IST or later.'];
    const f=project(anchor,86400),blend=selectedDay>18?learnStatus(anchor).weight:0;

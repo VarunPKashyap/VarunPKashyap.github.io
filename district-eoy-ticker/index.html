@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=inline-jan1">
+<link rel="stylesheet" href="ticker.css?v=clock1">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -303,7 +303,7 @@
 <button id="opsLink" type="button" aria-haspopup="dialog">Report health</button>
 
 <details><summary>How it works</summary>
-<p><strong>Reported</strong> shows the latest saved count. <strong>Estimate</strong> adds expected opens every second through midnight IST. Estimates pause after 75 minutes without a report. Each user counts once per day. December totals add daily counts. Hourly sessions can include returning users, so they stay out of this total.</p>
+<p><strong>Reported</strong> shows the latest saved count. <strong>Estimate</strong> adds expected opens every second through midnight IST. After 75 minutes, the report is marked overdue. The estimate keeps moving from the last eligible reading. Only saved reports count toward progress. Each user counts once per day. December totals add daily counts. Hourly sessions can include returning users, so they stay out of this total.</p>
 <p><strong>Refresh</strong> checks for saved reports every 15 seconds from five minutes before the hour until 15 minutes after, then once a minute. Switching back to the tab refreshes it immediately. During an outage, retries slow to once every two minutes. Open Report health to check now, see missing closes or copy a handover.</p>
 <p><strong>Updating</strong> requires the shared password. Select the report date and paste up to 24 updates for that day or enter the totals manually. You can fill a missing hour even after a newer report arrives. Check the preview before saving. One undo reverses the full import. You can undo your most recent change in the same browser until another report is saved.</p>
 <p><strong>Update</strong> opens the protected editor here. Review the figures and enter the update password to save. The dashboard refreshes after a save.</p>
@@ -374,7 +374,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=csv-source1"></script>
+<script src="ticker.js?v=clock1"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

@@ -3518,3 +3518,13 @@ html[data-theme] dialog#inlineEditor{box-sizing:border-box;max-width:none;max-he
 #inlineEditor iframe{display:block;width:100%;height:100%;border:0;visibility:hidden}
 #inlineEditor.editorReady iframe{visibility:visible}
 @media(max-width:600px),(max-height:540px){html[data-theme] dialog#inlineEditor{width:100vw;height:100dvh;border-radius:0}}
+
+/* Keep the projected rate visible when the measured pace panel is unavailable. */
+body:not(.nerd) #dayBoard .reading .run #speed[data-projected]:not([hidden]){
+ display:inline-flex!important;
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+}
+body:not(.nerd,.wall) #dayBoard .reading .run #speed[data-projected]:not([hidden]){
+ background:none;border:0;padding:0;min-height:0;font-size:.84rem;color:var(--quiet)
+}
