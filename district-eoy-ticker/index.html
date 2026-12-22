@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'; connect-src 'self' https://district-opens-dec18-26.kaverichandna.chatgpt.site">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'; frame-src https://district-opens-dec18-26.kaverichandna.chatgpt.site; connect-src 'self' https://district-opens-dec18-26.kaverichandna.chatgpt.site">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="/district-eoy-ticker/widget/manifest.json">
 <link rel="apple-touch-icon" href="/district-eoy-ticker/widget/icon-180.png">
@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=clarity1">
+<link rel="stylesheet" href="ticker.css?v=inline-jan1">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -40,7 +40,7 @@
  <svg viewBox="0 0 24 24" class="moon" aria-hidden="true"><path d="M20.7 14.1A9 9 0 0 1 9.9 3.3a9 9 0 1 0 10.8 10.8Z"/></svg>
  <svg viewBox="0 0 24 24" class="sun" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg>
 </button>
-<button class="primary" type="button" id="edit" title="Open the protected editor in a new tab" aria-label="Update in protected editor, opens a new tab"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg><span>Update</span></button>
+<button class="primary" type="button" id="edit" aria-haspopup="dialog" title="Update reports here" aria-label="Update reports"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg><span>Update</span></button>
 </div>
 </nav>
 <div id="signal" class="wrap"><div class="sourceStatus"><button type="button" id="opsLaunch" title="Report health and handover" aria-haspopup="dialog" aria-controls="ops"><span id="signalText">Checking for reports…</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><button id="topRefresh" type="button" title="Refresh now" aria-label="Refresh now"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg></button></div>
@@ -258,7 +258,7 @@
       <summary><span>January goals <b id="janGoalText"></b></span><span>How we set them</span></summary>
       <p id="basisLine"></p>
       <div id="supplyBlocks"></div>
-      <p>We split the goal using equal weights for December weekday patterns and the earlier daily supply plan. New Year dining, films, sale offers and event availability are planning assumptions. Live inventory is unverified.</p>
+      <p>We give equal weight to comparable December targets and the daily supply plan. New Year and payday overlap, so we count them together. Offers, seats and tables are planned supply. Live availability and payday lift are unverified.</p>
       <p id="janPredictionLine"><span id="janTitle"></span> <strong id="janPrediction"></strong> <span id="janGap"></span>.</p>
     </details>
     <details class="method"><summary>Forecast method and checks</summary>
@@ -306,7 +306,7 @@
 <p><strong>Reported</strong> shows the latest saved count. <strong>Estimate</strong> adds expected opens every second through midnight IST. Estimates pause after 75 minutes without a report. Each user counts once per day. December totals add daily counts. Hourly sessions can include returning users, so they stay out of this total.</p>
 <p><strong>Refresh</strong> checks for saved reports every 15 seconds from five minutes before the hour until 15 minutes after, then once a minute. Switching back to the tab refreshes it immediately. During an outage, retries slow to once every two minutes. Open Report health to check now, see missing closes or copy a handover.</p>
 <p><strong>Updating</strong> requires the shared password. Select the report date and paste up to 24 updates for that day or enter the totals manually. You can fill a missing hour even after a newer report arrives. Check the preview before saving. One undo reverses the full import. You can undo your most recent change in the same browser until another report is saved.</p>
-<p><strong>Update</strong> opens the protected report editor in a separate tab. When you return here, the dashboard refreshes automatically.</p>
+<p><strong>Update</strong> opens the protected editor here. Review the figures and enter the update password to save. The dashboard refreshes after a save.</p>
 <p><strong>Morning totals</strong> ignore the MTD in reports from midnight through 10:00 AM IST. We add the latest daily unique count once to the previous closing MTD. If a close is missing, the minimum uses the last available counts. After 10 AM, a small difference of up to 1,000 between a pasted hourly MTD and the previous official close plus today’s count is shown separately. The reported figure stays fixed between reports. We replace it with the reconciled total when a confirmed close or a valid later report arrives.</p>
 <p><strong>Daily updates</strong> use the exact daily and MTD counts in the All Cities row. The dashboard recalculates following days while preserving independent confirmed closes. Individual city rows stay on your device.</p>
 <p><strong>Midnight</strong> starts a new day. To confirm a close, select the previous date, choose Final count and enter the actual daily total. Earlier dates stay available in the date selector.</p>
@@ -374,7 +374,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=published21-1"></script>
+<script src="ticker.js?v=inline-jan1"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

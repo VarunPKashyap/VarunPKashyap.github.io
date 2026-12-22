@@ -3508,3 +3508,13 @@ body:not(.nerd) #decPage .nextMove{grid-template-columns:repeat(2,minmax(0,1fr))
  #pendingDays span{grid-column:1/3;grid-row:2;font-size:.8rem}
  #pendingDays button:after{grid-column:3;grid-row:1/3}
 }
+
+/* Keep the parent dashboard behind a single, origin-isolated update sheet. */
+html:has(#inlineEditor[open]){overflow:hidden}
+html[data-theme] dialog#inlineEditor{box-sizing:border-box;max-width:none;max-height:none;width:min(560px,calc(100vw - 32px));height:min(800px,calc(100dvh - 44px));padding:0;border:0;overflow:hidden;border-radius:20px;background:var(--surface);color:var(--ink);margin:auto}
+#inlineEditor::backdrop{background:rgb(15 12 29 / 46%);backdrop-filter:blur(3px)}
+#inlineEditor .frameStatus:not([hidden]){position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:20px;padding:22px;text-align:center;font-size:1rem}
+#inlineEditor .frameStatus button{border-radius:12px;background:var(--slab);color:var(--ink);min-height:44px;padding-inline:20px}
+#inlineEditor iframe{display:block;width:100%;height:100%;border:0;visibility:hidden}
+#inlineEditor.editorReady iframe{visibility:visible}
+@media(max-width:600px),(max-height:540px){html[data-theme] dialog#inlineEditor{width:100vw;height:100dvh;border-radius:0}}

@@ -1324,14 +1324,64 @@ async function refreshShared(passive=false){
    }
    // Start-to-start timing keeps normal cadence even for a slow response.
    planPoll(stamp);updateOps();
-   if(today!==calendarToday()&&!pollSuspended)refreshShared(true);
+   if(editorRefreshPending){editorRefreshPending=false;refreshShared()}
+   else if(today!==calendarToday()&&!pollSuspended)refreshShared(true);
  }
 }
+// This form runs on the protected origin. The reader never receives its inputs.
+let editorRefreshPending=false;
 function openEditor(eod=false,repair=null){
+ if($('inlineEditor'))return;
  const url=new URL(PUBLIC_SITE+'/');
+ url.searchParams.set('panel','1');
  url.searchParams.set('day',String(selectedDay));
+ if(document.documentElement.dataset.theme==='dark')url.searchParams.set('theme','dark');
  url.hash=eod?'daily-close':repair?'missing-hours':'update';
- window.open(url.href,'_blank','noopener,noreferrer');
+ const modal=document.createElement('dialog');
+ modal.id='inlineEditor';
+ modal.setAttribute('aria-label','Update app opens');
+ modal.innerHTML='<div class="frameStatus"><strong role="status">Opening the protected editor…</strong><button type="button">Cancel</button></div>';
+ const frame=document.createElement('iframe');
+ frame.title='Protected editor · '+shortDate(selectedDay);
+ frame.referrerPolicy='no-referrer';
+ frame.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin allow-modals');
+ const status=modal.firstElementChild;
+ let shown=false,finished=false;
+ const finish=outcome=>{
+   if(finished)return;
+   finished=true;
+   window.removeEventListener('message',receive);
+   clearTimeout(timer);
+   if(modal.open)modal.close();
+   modal.remove();
+   if(outcome==='closed')return;
+   notice(outcome==='undone'?'Update undone. Refreshing…':outcome==='unchanged'?'No figures changed.':'Saved. Refreshing the dashboard…');
+   // A request started before this save may return an older revision.
+   if(reading)editorRefreshPending=true;
+   else refreshShared();
+ };
+ const receive=event=>{
+   if(event.source!==frame.contentWindow||event.origin!==PUBLIC_SITE||finished)return;
+   if(event.data==='district.editor.ready'&&!shown)frame.contentWindow.postMessage('district.editor.start',PUBLIC_SITE);
+   if(event.data==='district.editor.opened'&&!shown){
+     shown=true;clearTimeout(timer);status.hidden=true;
+     modal.classList.add('editorReady');frame.focus();
+   }
+   if(shown&&['closed','saved','undone','unchanged'].some(s=>event.data==='district.editor.'+s))finish(event.data.slice('district.editor.'.length));
+ };
+ const timer=setTimeout(()=>{
+   if(!shown&&!finished){
+     status.firstElementChild.textContent='Couldn’t open the editor. Close and try Update again.';
+     status.lastElementChild.textContent='Close';
+   }
+ },20000);
+ status.lastElementChild.onclick=()=>finish('closed');
+ modal.addEventListener('cancel',event=>{event.preventDefault();if(!shown)finish('closed')});
+ window.addEventListener('message',receive);
+ frame.src=url.href;
+ modal.append(frame);
+ document.body.append(modal);
+ modal.showModal();
 }
 $('edit').onclick=()=>openEditor();
 function wall(on){
@@ -1376,11 +1426,13 @@ function splitBudget(from,to,budget,weight){
  }
  return out;
 }
-// Scale January using ordinary December demand. Only the relative shape of the
-// earlier supply plan is used, independent of its old volume assumption.
+// Targets only. Use a holiday Fri–Sun for the overlapping New Year and payday
+// window, then the comparable campaign weekdays and non-holiday weekend.
+// Historical supply weights distribute the plan, never add users or train forecasts.
 const janSupplyMix=seedObject.janSupplyMix;
 const janDates=Array.from({length:10},(_,i)=>32+i);
-const janReference=janDates.map(janBaseline);
+const janComparables=[25,26,27,21,22,23,17,18,19,20];
+const janReference=janComparables.map(d=>Math.round(decTargets[d-1]*1e5));
 const sumPlan=values=>values.reduce((total,v)=>total+v,0);
 const januaryGoal=Math.round(sumPlan(janReference)/500000)*500000;
 const janGoalTotal=()=>januaryGoal,campaignGoal=monthGoal+januaryGoal;
@@ -1763,9 +1815,9 @@ function updateAdjustments(){
 }
 function renderSupplyPlan(){
  writeText('janGoalText',cr(januaryGoal)+' · working plan');
- writeText('basisLine','1–10 Jan includes two full weekends. Matching weekdays from 1–14 Dec give '+lakhs(sumPlan(janReference))+' opens. We rounded to '+lakhs(januaryGoal)+' and split the total into half-lakh steps. The '+cr(campaignGoal)+' working plan adds this to December’s 7.25 Cr. The campaign planning goal stays at 8 Cr.');
+ writeText('basisLine','1–10 Jan · '+lakhs(januaryGoal)+' vs 210L previously. We used the 25–27 Dec holiday targets for the long weekend, then 21–23 and 17–20 Dec for matching weekdays. The '+lakhs(sumPlan(janReference))+' total rounds to '+cr(januaryGoal)+'. The 8 Cr goal stays separate.');
  if(!$('supplyBlocks').children.length){
-   const phases=[[32,34,'New Year weekend','Dining, movie shows and events'],[35,38,'Back to work','Weekday demand and sale offers'],[39,41,'Second weekend','Movie shows, dining and final offers']];
+   const phases=[[32,34,'New Year & payday','Long weekend · deals, dining and activities'],[35,38,'Back to work','Weekday offers, Play and winter sale'],[39,41,'Second weekend','Movie seats, dining and sale offers']];
    $('supplyBlocks').innerHTML=phases.map(([a,b,title,sub])=>'<button type="button" data-block="'+a+'"><span>'+spanDates(a,b)+' · '+title+'</span><b>'+lakhs(sumRange(a,b,plannedCount))+'</b><small>'+sub+'</small><span class="weekRoute">View week<span> in Nerd</span> ↓</span></button>').join('');
  }
 }
@@ -2479,7 +2531,7 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
    else if(hit)lines.push((hitVerified?'Working plan reached':'Projected date to hit '+cr(campaignGoal))+' · '+shortDate(hit));
    const deltaGoal=weekGoal-sumRange(a,b,d=>rows[d].original);
    lines.push(spanDates(a,b)+' · '+basis+' weekly goal '+lakhs(weekGoal)+(deltaGoal?' · '+goalChange(deltaGoal):''));
-   lines.push('1–10 Jan working plan · '+cr(januaryGoal)+' · weekday and supply estimates');
+   lines.push('1–10 Jan working plan · '+cr(januaryGoal)+' · holiday and supply assumptions');
    if(!done&&days.some(r=>r.actual!=null)){
      const tally=sumRange(a,b,d=>rows[d].actual??0);
      lines.push('Week so far · '+lakhs(tally)+(days.some(r=>r.partial)?' (includes partial reports)':'')+(days.some(r=>r.source==='balance')?' · Inferred finishes excluded':''));
