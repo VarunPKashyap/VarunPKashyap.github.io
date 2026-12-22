@@ -183,10 +183,13 @@ function measuredPoints(d){
  return d===18?history18.slice(1).concat(actual):actual;
 }
 function sourceName(r){
- return r?.source==='scheduled'?'Scheduled import':r?.source==='daily'?'Daily update':r?.source==='corrected'?'Corrected':r?.source==='balance'?'From MTD':r?.source==='slack'?'Slack':r?.source==='import'?'Imported':r?'Manual':'Report';
+ return r?.source==='published'?'All Cities CSV':r?.source==='scheduled'?'Scheduled import':r?.source==='daily'?'Daily update':r?.source==='corrected'?'Corrected':r?.source==='balance'?'From MTD':r?.source==='slack'?'Slack':r?.source==='import'?'Imported':r?'Manual':'Report';
 }
 
+// Only original reports can supply features and reference curves in a past
+// replay. Imported end-of-day totals may be scored as outcomes, never inputs.
 const reliableClose=r=>r?.t===86400&&r.count>0&&(!r.source||['daily','manual','corrected'].includes(r.source));
+const hasClose=r=>reliableClose(r)||r?.source==='published'&&r.t===86400;
 // Use only complete observed days. A close inferred from MTD cannot train or
 // anchor the daily curve, nor can an interpolated gap larger than 150 minutes.
 function usableReference(line){
@@ -430,7 +433,7 @@ function reportCoverage(d){
    spans.push(timeLabel(start*3600)+(missing[i]===start?'':' – '+timeLabel(missing[i]*3600)));
  }
  const last=latestFor(d);
- const close=d<calendarToday()&&!reliableClose(last);
+ const close=d<calendarToday()&&!hasClose(last);
  return {d,missing,labels:spans.join(', '),stripes,count:saved.size,close,inferred:inferredClose(last)};
 }
 function renderCoverage(){
@@ -504,7 +507,7 @@ function closeReplay(cut,hour){
  let confirmed=0;
  for(let d=19;d<=Math.min(cut,calendarToday()-1);d++){
    const final=latestFor(d);
-   if(!reliableClose(final))continue;
+   if(!hasClose(final))continue;
    confirmed++;
    const start=hour*3600;
    const row=allReports.findLast(r=>dayOf(r)===d&&r.t>=start&&r.t<=start+900);
@@ -866,10 +869,10 @@ function tick(force=false){
     const eta=forecast?crossingTime(anchor,goal):null;
     $('eta').textContent=final||!goal?'':anchor.count>=goal?'Reached by '+timeLabel(anchor.t):!forecast?'':eta===null?'Projected '+goalPct(p.close,goal,1)+' of target':'Estimated target crossing · '+timeLabel(Math.round(eta/60)*60);
     if(overdue())$('status').textContent=forecast?'Estimate paused after 75 minutes without a new report.':'Report overdue. The forecast needs a reading from 8 AM IST or later.';
-    if(anchor.source==='daily'){
+    if(anchor.source==='daily'||anchor.source==='published'){
       $('staticState').textContent='Verified close';
       $('rate').textContent='All Cities';
-      $('last').textContent='Daily update · '+longDate(selectedDay);
+      $('last').textContent=sourceName(anchor)+' · '+longDate(selectedDay);
     }else if(anchor.source==='corrected'){
       if(final)$('staticState').textContent='Corrected close';
       $('status').textContent='Saved by an editor. '+(overdue()?'Estimate paused until the next report.':'');
@@ -1173,6 +1176,67 @@ function safeReports(rows){
  }
  return true;
 }
+// December 2026 · Published All Cities [day, daily unique opens, reported MTD].
+// 13 Dec uses the corrected report. Testing, preview and the zero row are excluded.
+// The two early discrepancies remain comparison-only. No targets come from this list.
+const cityTotals=new Map([
+ [5,{d:5,count:2395311,mtd:9897037}],
+ [6,{d:6,count:2414808,mtd:12317544}],
+ [7,{d:7,count:1654876,mtd:13977647}],
+ [8,{d:8,count:1734830,mtd:15717687}],
+ [9,{d:9,count:1666934,mtd:17389787}],
+ [10,{d:10,count:1720663,mtd:19115412}],
+ [11,{d:11,count:2068634,mtd:21189444}],
+ [12,{d:12,count:2426460,mtd:23621790}],
+ [13,{d:13,count:2409644,mtd:26038393}],
+ [14,{d:14,count:1869724,mtd:27910916}],
+ [15,{d:15,count:2099531,mtd:30015942}],
+ [16,{d:16,count:2273767,mtd:32295202}],
+ [17,{d:17,count:2969908,mtd:35271529}],
+ [18,{d:18,count:2785036,mtd:38062829}],
+ [19,{d:19,count:2847149,mtd:40916883}],
+ [20,{d:20,count:2762212,mtd:43686147}],
+ [21,{d:21,count:2174619,mtd:45867017}],
+]);
+const matchedTotal=d=>d>=7&&d<=21?cityTotals.get(d):null;
+let storedReports=[],matchedSeries=false;
+function acceptReports(rows){
+ // Preserve the original records for the protected editor status and audit export.
+ storedReports=rows;
+ allReports=rows;
+ const base=rows.find(r=>dayOf(r)===18&&r.t===86400);
+ const check=matchedTotal(18);
+ matchedSeries=verifiedDay(base)&&base.count===check.count&&base.mtd===check.mtd;
+ if(!matchedSeries)return;
+ const today=calendarToday();
+ for(let d=19;d<=21&&d<today;d++){
+   const {count,mtd}=matchedTotal(d);
+   const existing=allReports.filter(r=>dayOf(r)===d);
+   const end=existing.at(-1);
+   // A real close always wins, even if it disagrees with the file. Never discard
+   // an intraday reading or replace a fixed, corrected or manual report.
+   if(end?.t===86400&&(!inferredClose(end)||end.fixed))continue;
+   if(existing.some(r=>r.t<86400&&r.count>count))continue;
+   // Do not make December MTD move backwards, including across manual readings.
+   if(allReports.some(r=>{
+     if(dayOf(r)>31||inferredClose(r)&&!r.fixed)return false;
+     const total=morning(r.t)&&!r.fixed?r.mtd:sourcedMtd(r);
+     return Number.isFinite(total)&&(dayOf(r)<=d?total>mtd:total<mtd);
+   }))continue;
+   const next=end?.t===86400?allReports.filter(r=>r!==end):allReports.slice();
+   const pos=next.findIndex(r=>dayOf(r)>d);
+   next.splice(pos<0?next.length:pos,0,{d,t:86400,count,mtd,source:'published',fixed:true});
+   if(safeReports(next))allReports=next;
+ }
+ // A missing morning MTD can be calculated only from a verified prior close.
+ // Keep these values out of the saved log and never infer an hourly open count.
+ const calculated=allReports.map(r=>{
+   if(r.mtd!==null||!morning(r.t)||r.fixed||r.source==='corrected')return r;
+   const prior=latestFor(dayOf(r)-1);
+   return prior?.source==='published'?{...r,mtd:prior.mtd+r.count,reportedMtd:null}:r;
+ });
+ if(safeReports(calculated))allReports=calculated;
+}
 let cacheFloor=-1;
 function cachedRevision(){return null}
 function mergeShared(result){
@@ -1186,7 +1250,7 @@ function mergeShared(result){
  if(changed){
    const cold=!hasForecast(anchor)||overdue()||$('staticState').classList.contains('late');
    previewPlan=false;
-   allReports=result.reports;
+   acceptReports(result.reports);
    setupDay(cold);
  }
  syncState('Shared dashboard');signal();renderReportHours();
@@ -1233,7 +1297,7 @@ async function refreshShared(passive=false){
    if(!busy){
      const newer=cachedRevision();
      if(newer&&newer.version>data.version&&newer.version>version&&newer.version>=cacheFloor){
-       cacheFloor=newer.version;allReports=newer.reports;canUndo=false;
+       cacheFloor=newer.version;acceptReports(newer.reports);canUndo=false;
        readFailures++;
        syncState('Saved report · reconnecting',true);setupDay(false);
      }else if(data.unchanged===true){
@@ -1407,6 +1471,9 @@ function buildCampaign(cut,close,preview=false,scenario=1,wholePeriod=false){
      carry??Math.max(actual||0,Math.round(baseline*(d>cut?scenario:1)));
    let total=end+forecast;
    if(d===17)total=seed.mtd-seed.count;
+   // Published MTD is independent of the rounded App Daily counts. Keep the
+   // original seed and intraday calculations intact.
+   if(old&&matchedSeries&&matchedTotal(d))total=matchedTotal(d).mtd;
    if(d<=cut){
      if(!complete&&d<cut)pending=true;
      if(actual!==null||inferred){
@@ -1454,8 +1521,12 @@ function closeScores({d,count,mtd}){
  // cumulative boundaries. A missing December close never becomes zero.
  const prior=Array.from({length:d-start},(_,i)=>latestFor(start+i));
  const complete=prior.every(verifiedDay);
+ const withHistory=start<=17&&prior.every((r,i)=>start+i<=17||verifiedDay(r));
  if(complete)weekly=count+sumPlan(prior.map(r=>r.count));
- else if(before<=17&&cumulative!==null){
+ else if(withHistory){
+   approximate=true;
+   weekly=count+sumRange(start,d-1,i=>i<=17?Math.round(decActual[i-1]*1e5):latestFor(i).count);
+ }else if(before<=17&&cumulative!==null){
    approximate=true;
    weekly=cumulative-sumRange(1,before,i=>Math.round(decActual[i-1]*1e5));
  }else{
@@ -1472,7 +1543,7 @@ function closeScores({d,count,mtd}){
  ];
  const notes=[];
  if(weekly===null)notes.push('Week pending until the missing closes are confirmed.');
- else if(approximate)notes.push('Week estimated using rounded totals through '+shortDate(before)+'.');
+ else if(approximate)notes.push(withHistory?'Week includes rounded App Daily counts through 17 Dec.':'Week estimated using rounded totals through '+shortDate(before)+'.');
  else if(!complete)notes.push('Week calculated from confirmed month totals.');
  if(cumulative===null)notes.push('Campaign needs the 31 Dec close.');
  else{
@@ -1502,68 +1573,54 @@ function planMeter(row,scale){
 }
 function paintResults(r,target,note){
  const data=comparisonRows(r);
+ if(r.source==='published')data.note+=' Source · All Cities daily report.';
  // Reserve space above plan. Keep the plan tick aligned for all four periods.
  const scale=100/Math.max(1.2,...data.rows.map(x=>x.plan>0&&x.actual!==null?x.actual/x.plan:0));
  // Only local labels and validated, formatted numbers enter the markup.
  $(target).innerHTML=data.rows.map(x=>'<article data-explain="score" data-period="'+x.name+'" data-actual="'+x.actual+'" data-plan="'+x.plan+'" data-rounded="'+x.estimated+'"><h3>'+x.name+'<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain '+x.name+' vs plan"></button><span>'+x.dates+'</span></h3><strong class="'+x.style+'">'+x.result+'<span>'+x.percent+'</span></strong><small>'+x.comparison+'</small>'+(target==='savedScores'?planMeter(x,scale):'')+'</article>').join('');
  writeText(note,data.note);
 }
-// Retrospective December reference only. Each value is in hundredths of a
-// million, the precision supplied in the daily CSV. Never a close or training row.
-// [date, opens, month to date, source target]
-const decemberReference=seedObject.decemberReference;
+// The summary is rounded to 0.01 Mn. Compare it with exact All Cities totals,
+// retaining the original daily figures and approved targets in the ticker.
+const decemberReference=seedObject.decemberReference.filter(([d])=>d>=5);
+if(!decemberReference.some(([d])=>d===21))decemberReference.push([21,217,4587,224]);
 function drawDailyReference(){
- const rows=decemberReference.filter(([d])=>d<=selectedDay&&d<calendarToday());
+ const rows=decemberReference.filter(([d])=>d<=selectedDay&&d<calendarToday()&&cityTotals.has(d));
  $('csvReview').hidden=!rows.length;
  if(!rows.length)return;
- const [end,opens,mtd]=rows.at(-1);
- const amount=n=>(n/100).toFixed(2)+' Mn';
- const balanceCr=n=>(n/1000).toFixed(3)+' Cr';
- const current=latestFor(end);
- const confirmed=reliableClose(current);
- const working=budgetTo(end),total=mtd*10000;
+ const [end]=rows.at(-1),current=matchedTotal(end);
  const start=weekRanges[weekIndex(end)][0];
- const active=rows.filter(([d])=>d>=start);
- const sumWeek=active.reduce((sum,[,v])=>sum+v*10000,0);
- const weekPlan=sumRange(start,end,plannedCount);
- const mismatches=rows.filter(([d,,,plan])=>Math.round(plannedCount(d)/10000)!==plan).length;
- // Compare month balances at source precision. A difference over the combined
- // rounding tolerance of three values merits an explicit reconciliation warning.
- const issues=rows.filter(([,n,v],i)=>i&&Math.abs(v-rows[i-1][2]-n)>1);
- writeText('csvTitle','Daily CSV · through '+shortDate(end));
- writeText('csvSummary',lakhs(opens*10000)+' opens · '+balanceCr(mtd)+' MTD · Rounded figures');
- writeText('csvScope','CSV estimates against the original plan through '+shortDate(end)+'. Official results and adjusted goals still use verified closes.');
- const periods=[['Day',opens*10000,plannedCount(end)],['Week',active.length===end-start+1?sumWeek:null,weekPlan],['Month',total,working],['Campaign',total,working]];
+ const weekTotal=sumRange(start,end,i=>matchedTotal(i)?.count??NaN);
+ const working=budgetTo(end);
+ writeText('csvTitle','Daily reports · through '+shortDate(end));
+ writeText('csvSummary',current?fmt(current.count)+' opens · '+fmt(current.mtd)+' MTD':'Check source totals');
+ writeText('csvScope','This comparison uses the All Cities report. The ticker keeps its original daily figures for 1–17 Dec. Saved closes take priority.');
+ const periods=[['Day',current?.count,plannedCount(end)],['Week',weekTotal,sumRange(start,end,plannedCount)],['Month',current?.mtd,working],['Campaign',current?.mtd,working]];
  $('csvPace').innerHTML=periods.map(([label,value,plan])=>{
    const diff=value-plan;
-   const verdict=value===null?'Incomplete':diff?(Math.abs(diff)<5000?'Under 0.1L ':'≈ '+(Math.abs(diff)/1e5).toFixed(1)+'L ')+(diff>0?'ahead':'behind'):'On plan';
-   return '<div><span>'+label+' · '+(label==='Day'?shortDate(end):spanDates(label==='Week'?start:1,end))+'</span><b class="'+(value===null?'':tone(diff))+'">'+verdict+'</b></div>';
+   const verdict=!Number.isFinite(value)?'Incomplete':diff?goalSize(Math.abs(diff))+(diff>0?' ahead':' behind'):'On plan';
+   return '<div><span>'+label+' · '+(label==='Day'?shortDate(end):spanDates(label==='Week'?start:1,end))+'</span><b class="'+(!Number.isFinite(value)?'':tone(diff))+'">'+verdict+'</b></div>';
  }).join('');
- const closeNote=!confirmed?'Confirm '+shortDate(end)+' in Update with the exact daily and MTD counts from All Cities.':'The exact close takes priority over the rounded CSV.';
- writeText('csvReason',(inferredClose(current)?'The ticker infers '+lakhs(current.count)+' for '+shortDate(end)+'. The CSV reports '+lakhs(opens*10000)+'. ':'')+closeNote);
- const heading='<thead><tr><th scope="col">Date</th><th scope="col">CSV opens</th><th scope="col">Ticker opens</th><th scope="col">CSV MTD</th><th scope="col">Ticker MTD</th><th scope="col">CSV target</th><th scope="col">Plan</th></tr></thead>';
+ writeText('csvReason','5–6 Dec · The two files disagree. The ticker keeps its existing figures for both days.');
+ const heading='<thead><tr><th scope="col">Date</th><th scope="col">All Cities opens</th><th scope="col">Ticker opens</th><th scope="col">All Cities MTD</th><th scope="col">Ticker MTD</th><th scope="col">CSV target</th><th scope="col">Plan</th></tr></thead>';
  $('csvTable').innerHTML='<table>'+heading+'<tbody>'+rows.slice().reverse().map(([d,actual,balance,sourcePlan])=>{
-   const saved=latestFor(d),closed=saved?.t===86400,rounded=d<=17;
-   const mark=rounded?'Rounded':inferredClose(saved)?'Inferred':closed?'Closed':'Pending';
-   const num=rounded?Math.round(decActual[d-1]*1e5):closed?saved.count:null;
+   const city=cityTotals.get(d),saved=latestFor(d),closed=saved?.t===86400;
+   const conflict=!matchedTotal(d),historical=d<=17;
+   const mark=conflict?'Check files':historical?(d===13?'Corrected CSV':'App Daily'):saved?.source==='published'?'All Cities':inferredClose(saved)?'Inferred':closed?'Saved':'Pending';
+   const num=historical?Math.round(decActual[d-1]*1e5):closed?saved.count:null;
+   const month=historical&&matchedSeries?matchedTotal(d)?.mtd:closed?saved.mtd:null;
    const target=plannedCount(d);
-   const check=issues.some(([key])=>key===d);
+   const detail=n=>conflict?'<small>Summary '+lakhs(n*10000)+'</small>':'';
    return '<tr data-day="'+d+'"><th scope="row">'+shortDate(d)+'<small>'+mark+'</small></th>'+
-    '<td>'+lakhs(actual*10000)+'</td><td>'+(num===null?'—':lakhs(num))+'</td>'+
-    '<td>'+balanceCr(balance)+(check?'<small>Check total</small>':'')+'</td>'+
-    '<td>'+(closed&&Number.isFinite(saved.mtd)?balanceCr(saved.mtd/10000):'—')+'</td>'+
+    '<td>'+fmt(city.count)+detail(actual)+'</td><td>'+(num==null?'—':historical?lakhs(num):fmt(num))+'</td>'+
+    '<td>'+fmt(city.mtd)+detail(balance)+'</td><td>'+(month==null?conflict?'In review':'—':fmt(month))+'</td>'+
     '<td'+(Math.round(target/10000)!==sourcePlan?' class="csvVariance"':'')+'>'+lakhs(sourcePlan*10000)+'</td><td>'+lakhs(target)+'</td></tr>';
  }).join('')+'</tbody></table>';
  const columns=Array.from($('csvTable').querySelectorAll('thead th'),th=>th.textContent);
  $('csvTable').querySelectorAll('tbody td').forEach(td=>td.dataset.label=columns[td.cellIndex]);
- const notes=['Week adds the rounded daily counts. Month and campaign use the CSV’s December MTD. A dash means no full-day figure is available.'];
- if(mismatches)notes.push(mismatches+' CSV targets differ from the active plan at CSV precision.');
- for(const [d,n,v] of issues){
-   const prior=rows.find(([a])=>a===d-1);
-   notes.push(shortDate(d)+' MTD grew by '+amount(v-prior[2])+' while the row lists '+amount(n)+' opens.');
- }
- writeText('csvNotes',notes.join(' '));
+ writeText('csvNotes','Week adds daily opens from Monday. Month and campaign use reported MTD. Highlighted CSV targets differ from the active plan.');
 }
+
 
 
 // The scorecard uses completed reports. Show newer, unfinished days separately
@@ -1855,13 +1912,23 @@ function renderProgress(p){
  $('asOf').classList.toggle('hasWarning',flags.some(flag=>/pending|overdue/i.test(flag)));
  const mtd=sourcedMtd(last)??floorThrough(day);
  const info=[];
- if(last.t===86400)info.push((inferred?'Inferred close':last.source==='daily'?'All Cities daily report':'Saved close')+' · '+shortDate(day)+' · '+fmt(last.count)+' daily opens.');
+ if(last.t===86400)info.push((inferred?'Inferred close':last.source==='published'?'All Cities CSV':last.source==='daily'?'All Cities daily report':'Saved close')+' · '+shortDate(day)+' · '+fmt(last.count)+' daily opens.');
  else info.push(shortDate(day)+' at '+timeLabel(last.t)+' IST · '+fmt(last.count)+' daily opens.');
  if(!last.fixed&&morning(last.t))info.push('Morning MTD excluded through 10 AM IST.');
  if(last.mtd===null)info.push('Minimum through '+shortDate(day)+' · '+fmt(mtd)+'.');
  else{
    const base=last.mtd-last.count;
-   info.push((day===32?'January starts at zero':'Through '+shortDate(day-1)+' ('+fmt(base)+')')+' + '+fmt(last.count)+' = '+fmt(last.mtd)+' MTD.');
+   const previous=day>18?latestFor(day-1):null;
+   if(last.t===86400&&!inferred&&last.fixed){
+     info.push('Reported MTD · '+fmt(last.mtd)+'. Daily opens and MTD are reported separately.');
+     if(day!==32&&verifiedDay(previous)&&base!==previous.mtd){
+       const diff=base-previous.mtd;
+       info.push('MTD changed by '+fmt(Math.abs(diff))+(diff>0?' more':' less')+' than the daily count.');
+     }
+   }else{
+     const start=day===32?'January starts at zero':verifiedDay(previous)&&previous.mtd===base?'Through '+shortDate(day-1)+' ('+fmt(base)+')':'Opening balance ('+fmt(base)+')';
+     info.push(start+' + '+fmt(last.count)+' = '+fmt(last.mtd)+' MTD.');
+   }
    if(last.reportedMtd)info.push('The hourly report shows '+fmt(mtd)+' ('+(mtd>last.mtd?'+':'')+fmt(mtd-last.mtd)+'). The progress bars use the reported total.');
  }
  if(d>31)info.push('December '+fmt(decObserved)+' + January '+fmt(observed-decObserved)+' = '+fmt(observed)+' campaign opens.'+(decPending?' December is provisional.':''));
@@ -1999,7 +2066,7 @@ $('planCsv').onclick=()=>{
  for(const r of book.rows.slice(1)){
    const fields=[isoDate(r.day),r.original];
    if(compare)fields.push(r.adjusted);
-   let status=r.complete?(r.source==='balance'?'Inferred from MTD':r.day<=17?'Rounded history':'Closed'):r.reconciled?'Estimated from later MTD':r.partial?'Partial':'Projected';
+   let status=r.complete?(r.source==='balance'?'Inferred from MTD':r.source==='published'?'All Cities CSV':r.day<=17?'Rounded history':'Closed'):r.reconciled?'Estimated from later MTD':r.partial?'Partial':'Projected';
    if(!r.complete&&!r.reconciled&&r.day<=book.cut){
      if(r.day<calendarToday())status+=' - close pending';
      else if(r.day===book.cut&&overdue())status+=r.partial?' - stale report':' - first report overdue';
@@ -2224,7 +2291,7 @@ function emptyOverview(){
  $('bar').style.width=Math.min(100,percent)+'%';
  $('barParent').className='track single';$('eta').textContent='';
  $('emptyTitle').textContent=shortDate(prior)+' · Latest reports';
- $('backStory').textContent=fmt(last.count)+' unique opens '+(last.t===86400?(last.source==='balance'?'· Inferred close':'· Confirmed close'):'at '+timeLabel(last.t)+' IST · Close pending');
+ $('backStory').textContent=fmt(last.count)+' unique opens '+(last.t===86400?(last.source==='balance'?'· Inferred close':last.source==='published'?'· All Cities close':'· Confirmed close'):'at '+timeLabel(last.t)+' IST · Close pending');
  const rows=samples(prior).filter(([t,n])=>t||n).slice(-6);
  const bars=$('pastBars');bars.hidden=rows.length<2;
  bars.style.gridTemplateColumns='repeat('+Math.max(rows.length,1)+',minmax(0,1fr))';
@@ -2249,7 +2316,7 @@ const viewLink=new URLSearchParams(location.search);
 const linkedDay=Number(viewLink.get('day'));
 if(Number.isInteger(linkedDay)&&linkedDay>=18&&linkedDay<=Math.min(41,calendarToday()))selectedDay=linkedDay;
 if(!safeReports(initial.reports))throw Error('Inconsistent snapshot');
-allReports=initial.reports;
+acceptReports(initial.reports);
 version=initial.version;
 reportSavedAt=initial.savedAt;
 readSucceeded=Date.now();
@@ -2867,14 +2934,14 @@ function createCompactWidget(hostDocument=document){
  function summary(){
    const today=calendarToday(),cut=Math.min(today,41),finished=today>41;
    const connected=version>=0&&$('shared').dataset.level!=='warn';
-   const saved=allReports.findLast(r=>dayOf(r)<=cut)||(version>=0?seed:null);
+   const saved=storedReports.findLast(r=>dayOf(r)<=cut)||(version>=0?seed:null);
    const current=saved&&dayOf(saved)===cut?saved:null;
    const seconds=Math.floor((Date.now()-day)/1000)-(cut-18)*86400;
    const late=lateAt(cut,current);
    const missing=[],inferred=[],gaps=[];
    let overdueSpan='';
    const daily=new Map([[18,seed]]),hours=new Set();
-   for(const row of allReports){
+   for(const row of storedReports){
      const d=dayOf(row);
      daily.set(d,row);
      if(row.t<86400&&d>=cut-1&&d<=cut)hours.add(d*24+Math.floor(row.t/3600));
@@ -2959,7 +3026,7 @@ function createCompactWidget(hostDocument=document){
    set('opsChecked',a.connected&&readSucceeded?'Checked '+when(readSucceeded):!a.connected&&retry?retry:readSucceeded?'Last success · '+when(readSucceeded):'Awaiting confirmation');
    set('opsAuditTitle',a.connected?'Coverage & saved reports'+(a.gaps.length?' · gaps':''):'Saved reports');
    set('opsDates',a.coverage);set('opsHours',a.hourText);
-   set('opsRevision',a.revision<0?'No confirmed version':('Revision '+a.revision+' · '+allReports.length+' saved entries since 18 Dec'+(a.connected&&reportSavedAt?' · Saved '+when(reportSavedAt):'')+'. CSV includes the starting report and excludes forecast rows.'));
+   set('opsRevision',a.revision<0?'No confirmed version':('Revision '+a.revision+' · '+storedReports.length+' saved entries since 18 Dec'+(a.connected&&reportSavedAt?' · Saved '+when(reportSavedAt):'')+'. CSV includes the starting report and excludes forecasts.'+(allReports.some(r=>r.source==='published')?' All Cities closes shown only on the dashboard are excluded from this export.':'')));
    $('opsFix').disabled=!a.connected;$('opsLog').disabled=!a.saved;
    $('opsCheck').hidden=a.kind==='check';$('opsCheck').disabled=reading;
    $('opsCopy').disabled=!a.saved;
@@ -2994,7 +3061,7 @@ function createCompactWidget(hostDocument=document){
  $('opsLog').onclick=()=>{
    const a=summary();if(!a.saved)return;
    const log=['Report date,Time IST,Source,Daily opens,Stored MTD,Reported MTD if different or fixed,Fixed balance,Session date,Hour start IST,Unique sessions,Prior hour,Yesterday,Last week'];
-   for(const r of [seed,...allReports]){
+   for(const r of [seed,...storedReports]){
      const safe=n=>Number.isSafeInteger(n)&&n>=0?n:'';
      log.push([isoDate(dayOf(r)),r.t===86400?'24:00':hhmm(r.t),r===seed?'Starting report':sourceName(r),r.count,safe(r.mtd),safe(r.reportedMtd??(r.fixed?r.mtd:null)),r.fixed?'Yes':'No',safe(r.sessionHour)!==''?isoDate(dayOf(r)-(r.t<3600&&r.sessionHour===23?1:0)):'',safe(r.sessionHour),safe(r.sessions),safe(r.previous),safe(r.yesterday),safe(r.lastWeek)].join(','));
    }
@@ -3012,7 +3079,7 @@ function explainNumber(node){
  const close=anchor?.t===86400;
  if(key==='score'){
    const draft=!!node.closest('#draftScores'),approx=rounded==='true';
-   const how={Day:'Daily opens against that day’s original goal.',Week:'From Monday or the campaign start through the displayed date. '+(approx?'≈ means the earlier balance uses rounded daily counts.':'We use daily closes or the difference between confirmed balances.'),Month:'Month-to-date opens against the daily goals through the same date.',Campaign:'This gap uses cumulative daily allocations through this date. The 8 Cr planning goal is tracked separately. January adds its own month total to the December close.'};
+   const how={Day:'Daily opens against that day’s original goal.',Week:'From Monday or the campaign start through the displayed date. '+(approx?'≈ means the week includes rounded figures.':'We use daily closes or the difference between confirmed balances.'),Month:'Month-to-date opens against the daily goals through the same date.',Campaign:'This gap uses cumulative daily allocations through this date. The 8 Cr planning goal is tracked separately. January adds its own month total to the December close.'};
    const value=Number(actual),gap=value-Number(plan);
    const math=actual==='null'?'A confirmed balance is missing. No zero is assumed.':
      (approx?'About '+(value/1e5).toFixed(1)+'L − '+lakhs(+plan)+' ≈ '+(gap/1e5).toFixed(1)+'L':fmt(value)+' − '+fmt(+plan)+' = '+fmt(gap))+'. '+(gap===0?'On plan.':(gap>0?'Ahead by ':'Behind by ')+(Math.abs(gap*100/+plan)<.05?'less than 0.1':Math.abs(gap*100/+plan).toFixed(1))+'%.')+' We divide the gap by the plan.';
