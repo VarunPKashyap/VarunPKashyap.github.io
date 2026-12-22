@@ -2006,15 +2006,21 @@ function renderProgress(p){
  if(last.mtd===null)info.push('Minimum through '+shortDate(day)+' · '+fmt(mtd)+'.');
  else{
    const base=last.mtd-last.count;
-   const previous=day>18?latestFor(day-1):null;
+   const previous=day>18&&day!==32?latestFor(day-1):null;
+   // A corrected balance can carry forward to later reports. Never label
+   // the difference as part of yesterday's verified close or today's opens.
+   const difference=verifiedDay(previous)?base-previous.mtd:null;
    if(last.t===86400&&!inferred&&last.fixed){
      info.push('Reported MTD · '+fmt(last.mtd)+'. Daily opens and MTD are reported separately.');
-     if(day!==32&&verifiedDay(previous)&&base!==previous.mtd){
-       const diff=base-previous.mtd;
-       info.push('MTD changed by '+fmt(Math.abs(diff))+(diff>0?' more':' less')+' than the daily count.');
+     if(difference){
+       info.push('MTD changed by '+fmt(Math.abs(difference))+(difference>0?' more':' less')+' than the daily count.');
      }
+   }else if(difference){
+     if(last.t<86400)info[0]=shortDate(day)+' at '+timeLabel(last.t)+' IST.';
+     info.push(shortDate(day-1)+' close ('+fmt(previous.mtd)+') + '+fmt(last.count)+' daily opens '+
+       (difference>0?'+ ':'− ')+fmt(Math.abs(difference))+' MTD adjustment = '+fmt(last.mtd)+' MTD.');
    }else{
-     const start=day===32?'January starts at zero':verifiedDay(previous)&&previous.mtd===base?'Through '+shortDate(day-1)+' ('+fmt(base)+')':'Opening balance ('+fmt(base)+')';
+     const start=day===32?'January starts at zero':difference===0?'Through '+shortDate(day-1)+' ('+fmt(base)+')':'Opening balance ('+fmt(base)+')';
      info.push(start+' + '+fmt(last.count)+' = '+fmt(last.mtd)+' MTD.');
    }
    if(last.reportedMtd)info.push('The hourly report shows '+fmt(mtd)+' ('+(mtd>last.mtd?'+':'')+fmt(mtd-last.mtd)+'). The progress bars use the reported total.');
