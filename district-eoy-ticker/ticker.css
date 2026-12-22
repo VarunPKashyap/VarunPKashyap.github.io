@@ -998,7 +998,7 @@ dialog input,dialog select,dialog textarea{font-size:1rem}
 #signal #depthMode button[aria-pressed=true],.platforms button[aria-pressed=true]{background:white;color:#211834;box-shadow:0 1px 4px #1511271c,0 0 0 1px #00000006;font-weight:650}
 #signal #quickActions #widgetLaunch{gap:6px;color:#4e465e;min-height:42px}
 #widgetLaunch svg{width:18px;height:18px}
-body:not(.nerd) :is(#metrics,#hourPanel,#sessionSection,#pastBars,#weekPanel,.calendar,#scenario,#scenarioNote,#adminLinks,#jumpWeekly,#decPage .method,#crossNote,#reviewGoal,#eta,#speed,#accuracy){display:none!important}
+body:not(.nerd) :is(#metrics,#hourPanel,#sessionSection,#pastBars,#weekPanel,.calendar,#scenario,#scenarioNote,#adminLinks,#jumpWeekly,#decPage .method,#crossNote,#reviewGoal,#eta,#speed:not([data-projected]),#accuracy){display:none!important}
 body:not(.nerd) #hourPage:not(.noData){grid-template-columns:minmax(0,1fr)}
 body:not(.nerd) #hourPage #plot{height:clamp(192px,26vh,280px)}
 body:not(.nerd) .nextMove{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
@@ -3520,8 +3520,7 @@ html[data-theme] dialog#inlineEditor{box-sizing:border-box;max-width:none;max-he
 @media(max-width:600px),(max-height:540px){html[data-theme] dialog#inlineEditor{width:100vw;height:100dvh;border-radius:0}}
 
 /* Keep the projected rate visible when the measured pace panel is unavailable. */
-body:not(.nerd) #dayBoard .reading .run #speed[data-projected]:not([hidden]){
- display:inline-flex!important;
+body:not(.nerd) #dayBoard #speed[data-projected]{
  font-variant-numeric:tabular-nums;
  white-space:nowrap;
 }
