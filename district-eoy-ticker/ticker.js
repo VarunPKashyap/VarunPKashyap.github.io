@@ -1644,9 +1644,19 @@ function drawDailyReference(){
  const start=weekRanges[weekIndex(end)][0];
  const weekTotal=sumRange(start,end,i=>matchedTotal(i)?.count??NaN);
  const working=budgetTo(end);
- writeText('csvTitle','Daily reports · through '+shortDate(end));
- writeText('csvSummary',current?fmt(current.count)+' opens · '+fmt(current.mtd)+' MTD':'Check source totals');
- writeText('csvScope','This comparison uses the All Cities report. The ticker keeps its original daily figures for 1–17 Dec. Saved closes take priority.');
+ const savedEnd=latestFor(end);
+ const differences=[];
+ if(current&&verifiedDay(savedEnd)&&savedEnd.source!=='published'){
+   for(const [field,label] of [['count','Daily opens'],['mtd','MTD']]){
+     const delta=current[field]-savedEnd[field];
+     if(delta)differences.push(label+' '+fmt(Math.abs(delta))+(delta>0?' higher':' lower'));
+   }
+ }
+ writeText('csvTitle','All Cities CSV · through '+shortDate(end));
+ writeText('csvSummary',differences.length?differences.join(' · ')+' than the saved close':
+   current?fmt(current.count)+' opens · '+fmt(current.mtd)+' MTD':'Check source totals');
+ const priority=differences.length?'The ticker uses the saved '+shortDate(end)+' close of '+fmt(savedEnd.count)+' opens and '+fmt(savedEnd.mtd)+' MTD. ':'Saved closes take priority. ';
+ writeText('csvScope',priority+'The comparisons below use the All Cities CSV. The ticker keeps its original daily figures for 1–17 Dec.');
  const periods=[['Day',current?.count,plannedCount(end)],['Week',weekTotal,sumRange(start,end,plannedCount)],['Month',current?.mtd,working],['Campaign',current?.mtd,working]];
  $('csvPace').innerHTML=periods.map(([label,value,plan])=>{
    const diff=value-plan;
