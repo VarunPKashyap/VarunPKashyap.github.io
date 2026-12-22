@@ -1450,13 +1450,25 @@ const janReference=janComparables.map(d=>Math.round(decTargets[d-1]*1e5));
 const sumPlan=values=>values.reduce((total,v)=>total+v,0);
 const januaryGoal=Math.round(sumPlan(janReference)/500000)*500000;
 const janGoalTotal=()=>januaryGoal,campaignGoal=monthGoal+januaryGoal;
-const janWeights=janDates.map((_,i)=>(janReference[i]/sumPlan(janReference)+janSupplyMix[i]/sumPlan(janSupplyMix))/2);
-const januaryPlan=(()=>{
- const steps=januaryGoal/50000,raw=janWeights.map(w=>w*steps),units=raw.map(Math.floor);
+// New Year planning split. Keep it independent of changing reports and forecasts.
+// 96.2L for 25–27 Dec × 1.04, rounded to a whole lakh, gives a 1 Cr stretch goal.
+const newYearWeekendGoal=10000000;
+function januaryBlock(start,end,budget){
+ const dates=janDates.slice(start,end),reference=janReference.slice(start,end),supply=janSupplyMix.slice(start,end);
+ const targetSum=sumPlan(reference),supplySum=sumPlan(supply);
+ // Give the two sources equal weight within each block. Round in 50K steps
+ // and assign the remaining steps to the days with the largest fractions.
+ const steps=budget/50000;
+ const raw=dates.map((_,i)=>steps*(reference[i]/targetSum+supply[i]/supplySum)/2);
+ const units=raw.map(Math.floor);
  const rank=raw.map((v,i)=>({i,remainder:v-units[i]})).sort((a,b)=>b.remainder-a.remainder);
  for(const {i} of rank.slice(0,steps-sumPlan(units)))units[i]++;
- return Object.fromEntries(janDates.map((d,i)=>[d,units[i]*50000]));
-})();
+ return Object.fromEntries(dates.map((d,i)=>[d,units[i]*50000]));
+}
+const januaryPlan={
+ ...januaryBlock(0,3,newYearWeekendGoal),
+ ...januaryBlock(3,10,januaryGoal-newYearWeekendGoal)
+};
 // Reconcile the rounded December plan to the exact approved month target.
 const decRounding=monthGoal-sumPlan(decTargets.map(n=>Math.round(n*1e5)));
 const plannedCount=d=>d<=31?Math.round(decTargets[d-1]*1e5)+(d===31?decRounding:0):januaryPlan[d];
@@ -1839,7 +1851,7 @@ function updateAdjustments(){
 }
 function renderSupplyPlan(){
  writeText('janGoalText',cr(januaryGoal)+' · working plan');
- writeText('basisLine','1–10 Jan · '+lakhs(januaryGoal)+' vs 210L previously. We used the 25–27 Dec holiday targets for the long weekend, then 21–23 and 17–20 Dec for matching weekdays. The '+lakhs(sumPlan(janReference))+' total rounds to '+cr(januaryGoal)+'. The 8 Cr goal stays separate.');
+ writeText('basisLine','1–3 Jan · '+cr(newYearWeekendGoal)+' stretch target. The 18–20 Dec weekend finished 4% above plan. Applying that margin to the '+lakhs(sumPlan(janReference.slice(0,3)))+' Christmas weekend target gives about 1 Cr. That leaves '+cr(januaryGoal-newYearWeekendGoal)+' for 4–10 Jan.');
  if(!$('supplyBlocks').children.length){
    const phases=[[32,34,'New Year & payday','Long weekend · deals, dining and activities'],[35,38,'Back to work','Weekday offers, Play and winter sale'],[39,41,'Second weekend','Movie seats, dining and sale offers']];
    $('supplyBlocks').innerHTML=phases.map(([a,b,title,sub])=>'<button type="button" data-block="'+a+'"><span>'+spanDates(a,b)+' · '+title+'</span><b>'+lakhs(sumRange(a,b,plannedCount))+'</b><small>'+sub+'</small><span class="weekRoute">View week<span> in Nerd</span> ↓</span></button>').join('');
