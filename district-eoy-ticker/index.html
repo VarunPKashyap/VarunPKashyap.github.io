@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=cutoff3">
+<link rel="stylesheet" href="ticker.css?v=calendar1">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -243,7 +243,7 @@
   </section>
   <section data-explain="finish" class="paper panel campPanel" aria-labelledby="pathTitle">
     <div class="row flexLine"><h2><span id="pathTitle">Projected finish</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain projected finish"></button></h2>
-      <select id="scenario" aria-label="Forecast scenario"><option value="1">Base forecast</option><option value="0.9">10% lower demand</option><option value="1.1">10% higher demand</option></select></div>
+      <select id="scenario" aria-label="Forecast scenario"><option value="1">Base forecast</option><option value="recent">Recent pace</option><option value="0.9">10% lower demand</option><option value="1.1">10% higher demand</option></select></div>
     <div class="forecastGrid">
       <div><span id="decCheckpoint"></span><strong id="decPrediction"></strong><small id="decGap"></small></div>
       <div><span id="monthCloseLabel">10 Jan forecast</span><strong id="monthClose"></strong><small id="campGap"></small><small id="workingGap"></small></div>
@@ -266,6 +266,7 @@
       <div id="closeReview"></div>
       <p>December’s daily targets total 1,000 more than the month goal due to rounding. The plan deducts 1,000 from 31 Dec to reconcile the total to 7.25 Cr. Campaign and January goals are working estimates.</p>
       <p>For future days, the forecast learns the average ratio of actual opens to plan from completed days. We limit each day’s effect to ±15% and add three days at plan to limit short-term swings. January starts with early December weekday averages and four days of baseline weight. Holiday demand and future supply are uncertain. Scenarios change future forecasts only.</p>
+      <p>Recent pace is an optional estimate for future dates. It uses at least four completed days from the last seven, excluding inferred closes and partial reports. December compares opens with plan. January compares them with the same weekdays on 1–14 Dec. Each day can move the ratio by up to 15% and four days at baseline dampen swings. With fewer than four closes, the base forecast applies.</p>
       <p id="adjustmentMethod" hidden>We compare confirmed opens with the original goals through the same date. Any surplus reduces the remaining goals. A shortfall raises them. Each open date gets a share in proportion to its original goal. Choose monthly or campaign adjustments. A preview uses the projected close only until you switch it off or a new report arrives.</p>
       <p>Each day counts users once. Weekly totals add reported daily counts, including partial days. Campaign totals use the latest reported month balances, including partial days. December stays fixed once it closes. January adds its own MTD once. Rounded daily figures and later revisions can cause small differences.</p>
     </details>
@@ -291,10 +292,21 @@
       <p class="mini">* Latest partial report. Only Finish and Campaign include estimates. Figures for 1–17 Dec are rounded to the nearest thousand.</p>
     </div>
   </section>
-  <div data-explain="calendar" class="paper panel calendar">
-    <div class="row"><h2>Daily opens and goals<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily comparison"></button></h2><span class="small" id="daySource"></span></div>
+  <div data-explain="calendar" class="paper panel calendar" id="calendarPanel">
+    <div class="calHead">
+      <div><h2>Daily opens and goals<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily comparison"></button></h2><span class="small" id="daySource"></span></div>
+      <div class="calTools">
+        <select id="calendarScenario" aria-label="Calendar forecast"></select>
+        <div class="planSwitch" role="group" aria-label="Calendar goals"><button type="button" id="calendarOriginal" aria-pressed="true">Original</button><button type="button" id="calendarAdjusted" aria-pressed="false">Adjusted</button></div>
+      </div>
+    </div>
+    <div id="calScope" hidden>
+      <select id="calendarBasis" aria-label="Spread remaining goals"><option value="month">Within each month</option><option value="campaign">Across campaign</option></select>
+      <span id="calRule"></span><button type="button" id="calEndPreview" hidden>End preview</button>
+    </div>
+    <div class="calGuide"><span>Opens in lakhs · Goal below</span><span>Hatched dates are estimates</span></div>
     <div id="monthGrid"></div><div id="dayDetail" aria-live="polite"></div>
-    <p class="mini">Select a date to compare its total with its goal. Hatched cells show forecasts. Figures in lakhs.</p>
+    <p class="mini" id="calNote"></p>
   </div>
 </section>
 <div id="depthInvite"><span id="depthText"></span><button type="button" id="depthOpen" aria-describedby="depthText">Open Nerd mode <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
@@ -374,7 +386,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=balance1"></script>
+<script src="ticker.js?v=calendar1"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
