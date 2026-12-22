@@ -3691,46 +3691,58 @@ body:not(.wall,.monthly) #dayBoard .hero #activeTrack .row #gap{white-space:nowr
  body.monthly #decPage .monthHero .targets article h3 span{display:block;white-space:nowrap;margin:3px 0 0;font-size:.8rem}
 }
 
-/* Keep forecasts and goal choices separate within the calendar. */
-#calendarPanel .calHead,#calendarPanel .calTools,#calScope:not([hidden]),#calendarPanel .calGuide{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+/* Calendar. Keep the comparison visible and the calculations one tap away. */
 #calendarPanel{scroll-margin-top:72px}
-html[data-theme] #calendarPanel #monthGrid .day.projection{background:repeating-linear-gradient(135deg,var(--canvas) 0 6px,color-mix(in srgb,var(--hair) 38%,var(--canvas)) 6px 9px)}
-#calendarPanel .calHead,#calendarPanel .calGuide{justify-content:space-between}
-#calendarPanel #daySource{display:block;margin-top:4px;font-size:.86rem}
-#calendarPanel .calTools{gap:10px}
+#calendarPanel .calHead,#calendarPanel .calTools,#calendarPanel .calGuide,#calendarPanel .calFocus,#calExact:not([hidden]),#calPreviewNotice:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px
+}
+#calendarPanel #daySource{display:block;margin-top:4px;font-size:.85rem;color:var(--quiet)}
+#calendarPanel .calTools{gap:12px}
+#calendarPanel :is(#calMore,#calOptionsToggle,#calEndPreview,#openDay){color:var(--key);min-height:40px;display:inline-flex;align-items:center;justify-content:center;font-size:.875rem;font-weight:550;padding:0 4px;background:none;border:0;gap:8px}
+#calendarPanel [hidden]{display:none!important}
+#calendarPanel :is(#calMore,#calOptionsToggle)::after{content:'';height:6px;width:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#calendarPanel :is(#calMore,#calOptionsToggle)[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#calOptions:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;background:var(--slab);padding:14px 16px;border-radius:12px;color:var(--quiet);font-size:.86rem;margin-top:14px}
+#calOptions label{display:flex;align-items:center;gap:10px}
+#calOptions span{flex-basis:100%;line-height:1.45}
 #calendarPanel select{max-width:100%;min-width:0;min-height:42px;padding:7px 30px 7px 12px;background-position:right 8px center;font-weight:550;border:1px solid var(--hair);border-radius:10px;color:var(--ink);background-color:var(--canvas);font-size:.88rem;cursor:pointer}
 #calendarPanel select:disabled{opacity:.68;cursor:default}
-#calScope{background:var(--slab);padding:10px 12px;margin-top:14px;border-radius:12px;color:var(--ink);font-size:.86rem;line-height:1.5}
-#calRule{flex:1 1 245px}
-#calEndPreview{color:var(--key);font-weight:600;min-height:40px}
-#calendarPanel .calGuide{margin-top:20px;color:var(--quiet);font-size:.8rem;gap:4px 14px}
+#calPreviewNotice{color:var(--key);font-size:.875rem;line-height:1.45}
+#calendarPanel #dayDetail{display:block;margin:16px 0;padding:8px 16px;background:var(--slab);color:var(--ink);font-size:.91rem;border-radius:12px;font-variant-numeric:tabular-nums}
+#calSummary,#calendarPanel #monthDetailText{display:flex;flex:1 1 380px;align-items:center;flex-wrap:wrap;gap:6px 22px;line-height:1.45}
+#calSummary>span,#monthDetailText>span{color:var(--quiet)}
+#calendarPanel :is(#calSummary,#monthDetailText) span b{color:var(--ink);white-space:nowrap;font-weight:600;margin-left:3px}
+#calendarPanel #calSummary strong:first-child{color:var(--ink)}
+#calExact{padding:10px 0 4px;margin-top:5px;font-size:.85rem;border-top:1px solid var(--hair)}
+#calendarPanel .calGuide{color:var(--quiet);font-size:.82rem;gap:5px 14px}
 #calendarPanel .calGuide span+span::before{content:'';display:inline-block;height:10px;width:13px;border:1px solid var(--hair);border-radius:3px;margin-right:6px;vertical-align:-1px;background:repeating-linear-gradient(135deg,var(--canvas) 0 3px,var(--hair) 3px 5px)}
-#calendarPanel #monthGrid{margin-top:10px;font-variant-numeric:tabular-nums}
-#calendarPanel #monthGrid .day small{display:block;color:var(--quiet);line-height:1.3}
-#calendarPanel #monthGrid .day.changedGoal small{color:var(--key);font-weight:600}
+#calendarPanel #monthGrid{margin:10px 0 0;font-variant-numeric:tabular-nums}
+#calendarPanel #monthGrid .day{gap:3px}
+#calendarPanel #monthGrid .day small{display:block;color:var(--quiet);line-height:1.3;font-size:.805rem}
+#calendarPanel #monthGrid .day.changedGoal small{color:var(--key);font-weight:550}
 #calendarPanel #monthGrid .day[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--key)}
-#calendarPanel #dayDetail{display:flex;gap:10px;align-items:center}
-#calendarPanel #monthDetailText{display:flex;flex:1 1 380px;flex-wrap:wrap;gap:5px 16px;line-height:1.5;font-variant-numeric:tabular-nums}
-#calendarPanel #monthDetailText b{white-space:nowrap}
-#calendarPanel #openDay{min-height:40px}
-#calendarPanel #calNote{line-height:1.45}
+html[data-theme] #calendarPanel #monthGrid .day.projection{background:repeating-linear-gradient(135deg,var(--canvas) 0 6px,color-mix(in srgb,var(--hair) 38%,var(--canvas)) 6px 9px)}
 @media(max-width:780px){
- #calendarPanel .calTools{width:100%;justify-content:space-between}
+ #calendarPanel .calTools{gap:9px}
  #calendarPanel #monthGrid .calUnit{display:none}
- #calendarPanel #monthGrid .day small{font-size:clamp(.68rem,2.75vw,.78rem);letter-spacing:-.025em}
+ #calendarPanel #monthGrid .day small{font-size:clamp(.68rem,2.8vw,.78rem);letter-spacing:-.025em}
  #calendarPanel #monthGrid .day em{display:none}
- #calendarPanel #monthGrid .day{min-height:66px;gap:3px}
+ #calendarPanel #monthGrid .day{min-height:76px;gap:4px;padding:21px 0 5px}
  #calendarPanel #monthGrid .day .dnum{font-size:.72rem;left:4px;top:4px}
  #calendarPanel #monthGrid .day strong{font-size:clamp(.72rem,3vw,.88rem);letter-spacing:-.035em}
+ #calendarPanel .calGoalName{display:block;font-size:.68rem;line-height:1.2}
+ #calendarPanel .calFocus,#calExact:not([hidden]){display:block}
+ #calSummary,#calendarPanel #monthDetailText{display:grid;gap:4px;width:100%;grid-template-columns:1fr}
+ #calendarPanel :is(#calSummary,#monthDetailText) span{display:flex;justify-content:space-between;gap:6px}
+ #calendarPanel #dayDetail{position:relative;padding:12px 14px}
+ #calendarPanel #calMore{position:absolute;right:12px;top:3px}
+ #calSummary strong{padding-right:78px}
 }
-@media(max-width:520px){
- #calendarPanel .calTools{gap:9px;flex-direction:column-reverse}
- #calendarPanel .planSwitch,#calendarPanel .calTools select,#calendarBasis{width:100%}
- #calendarPanel .planSwitch button{flex:1;min-height:40px}
- #calendarPanel .calGuide{margin-top:15px}
+@media(max-width:570px){
+ #calendarPanel .calTools{width:100%}
+ #calendarPanel .planSwitch{flex:1}
+ #calendarPanel .planSwitch button{flex:1;min-height:38px;padding-inline:6px}
+ #calOptions label{width:100%;flex-direction:column;align-items:stretch;gap:3px}
+ #calendarPanel .calGuide{font-size:.78rem}
  #calendarPanel #monthGrid{gap:3px;margin-inline:-4px}
- #calendarPanel #monthDetailText{display:grid;gap:4px;width:100%}
- #calendarPanel #monthDetailText span{display:flex;justify-content:space-between;gap:6px}
- #calendarPanel #dayDetail{display:block}
- #calendarPanel #openDay{margin:6px 0 0}
 }

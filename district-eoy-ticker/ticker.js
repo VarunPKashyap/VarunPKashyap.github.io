@@ -1905,13 +1905,22 @@ function syncCalendar(){
  $('calScope').hidden=!showingAdjusted();
  $('calendarBasis').value=$('periodBasis').value;
  $('calendarBasis').disabled=$('periodBasis').disabled;
- $('calEndPreview').hidden=!preview;
+ $('calPreviewNotice').hidden=!preview;
+ $('calForecastLabel').hidden=cut>=41;
+ $('calRule').hidden=!showingAdjusted();
+ $('calNote').hidden=cut>=41;
+ const noOptions=cut>=41&&!showingAdjusted();
+ $('calOptionsToggle').hidden=noOptions;
+ if(noOptions&&!$('calOptions').hidden)toggleCalendarSection('calOptionsToggle','calOptions');
+ writeText('calPreviewText',preview?'Preview uses the forecast for '+shortDate(cut)+'.':'');
  const stamp=anchor&&dayOf(anchor)===cut&&anchor.t<86400?' · '+shortDate(cut)+', '+timeLabel(anchor.t)+' IST':'';
- writeText('daySource',(preview?'Preview · ':'')+(showingAdjusted()?'Adjusted':'Original')+' goals'+stamp);
+ const basis=showingAdjusted()?(across?'Campaign-adjusted goals':'Monthly adjusted goals'):'Original goals';
+ const scenario=cut<41&&demand!==1?' · '+forecastName():'';
+ writeText('daySource',(preview?'Preview · ':'')+basis+stamp+scenario);
  const rule=preview?'Preview uses the estimated close for '+shortDate(cut)+'.':cut>31&&!across&&confirmedThrough<=31?'January starts fresh. Waiting for its first confirmed close.':'Based on confirmed totals through '+shortDate(confirmedThrough)+'.';
  writeText('calRule',rule+(across?' Balance spread through 10 Jan.':$('calendarBasis').disabled?' Campaign split needs the December close.':cut<=31?' January starts fresh.':''));
  const method=pace?(pace.n>=4?'What if recent trends continue? Using '+pace.n+' closes from '+shortDate(pace.from)+' to '+shortDate(pace.through)+'.':'Fewer than 4 recent closes. Using the base forecast.'):'';
- writeText('calNote',cut===41?'No forecast dates after 10 Jan.':(method?method+' ':'')+'Scenarios apply from '+shortDate(cut+1)+'. Select a date to compare it with its goal.');
+ writeText('calNote',cut===41?'No forecast dates after 10 Jan.':(method?method+' ':'')+'Scenarios apply from '+shortDate(cut+1)+'.');
 }
 function exactGap(r){
  const target=targetOf(r),diff=r.forecast-target;
@@ -1919,29 +1928,41 @@ function exactGap(r){
 }
 function paintDay(d){
  const cell=monthCells[d],r=book?.rows[d];if(!cell||!r)return;
- const {title,label,figure,plan,gap,value}=monthRecord(d),projected=!r.complete||r.source==='balance';
+ const {title,label,figure,plan,value}=monthRecord(d),projected=!r.complete||r.source==='balance';
  const changed=showingAdjusted()&&r.adjusted!==r.original;
  const basis=(calendarPreview()?'Preview · ':'')+(changed?adjustmentLabel(r.adjusted-r.original)+' goal '+fmt(r.adjusted)+' · Original '+fmt(r.original):'Goal '+fmt(r.original));
  cell.setAttribute('aria-label',[title,label,fmt(value),basis,exactGap(r)].join(' · '));
  cell.className='day'+(projected?' projection':'')+(changed?' changedGoal':'')+(d===book.cut?' todayCell':'');
  cell.style.setProperty('--heat',projected?'0%':(100*Math.min(.32,Math.max(.045,(value/1e5-14)/44))).toFixed(1)+'%');
  const metric=s=>s.replace(/L$/,'<span class="calUnit">L</span>');
- const tag=projected?(r.source==='balance'?'<em>MTD est.</em>':'<em>Est.</em>'):gap===null?'':'<em class="'+tone(gap)+'">'+delta(gap)+'</em>';
- cell.innerHTML='<span class="dnum">'+(d===32?'1 Jan':d>31?d-31:d)+'</span>'+tag+'<strong>'+metric(figure)+'</strong><small>'+metric(plan)+'</small>';
+ const tag=projected?(r.source==='balance'?'<em>MTD est.</em>':'<em>Est.</em>'):'';
+ cell.innerHTML='<span class="dnum">'+(d===32?'1 Jan':d>31?d-31:d)+'</span>'+tag+'<strong>'+metric(figure)+'</strong><small><span class="calGoalName">Goal </span>'+metric(plan)+'</small>';
 }
 function dayDetails(d){
  if(!book)return;
- const {title,state,gap}=monthRecord(d),r=book.rows[d],goal=targetOf(r);
+ const {title,state,gap}=monthRecord(d),r=book.rows[d],goal=targetOf(r),change=r.forecast-goal;
  const changed=showingAdjusted()&&goal!==r.original,projected=!r.complete||r.source==='balance';
- const basis=(calendarPreview()?'Preview · ':'')+(changed?adjustmentLabel(goal-r.original)+' goal':d>31?'Working goal':'Goal');
- const label=r.reconciled?'Estimate from MTD':state;
+ const name=r.reconciled||r.source==='balance'?'MTD estimate':projected?'Forecast':'Opens';
+ const diff=!goal||!change||Math.abs(change)<1e4?exactGap(r):lakhs(Math.abs(change))+(change>0?' ahead':' behind');
+ const exact=Math.abs(change)<1000&&change!==0;
+ const size=n=>exact?fmt(n):lakhs(n);
+ const label=calendarPreview()?'Preview goal':changed?'Adjusted goal':'Goal';
+ $('calSummary').innerHTML='<strong>'+title+'</strong><span>'+name+' <b>'+size(r.forecast)+'</b></span><span>'+label+' <b>'+(goal?size(goal):'Covered')+'</b></span><b class="'+tone(change)+'">'+(projected&&goal?'Est. ':'')+diff+'</b>';
  const reported=r.partial?'<span>Reported <b>'+fmt(r.actual)+'</b></span>':'';
- const original=changed?'<span>Original <b>'+fmt(r.original)+'</b></span>':'';
- const diff=gap!==null&&Math.abs(gap)>=.05?' ('+delta(gap)+')':'';
- $('dayDetail').innerHTML='<div id="monthDetailText"><strong>'+title+'</strong>'+reported+'<span>'+label+' <b>'+fmt(r.forecast)+'</b></span>'+original+'<span>'+basis+' <b>'+fmt(goal)+'</b></span><strong class="'+tone(r.forecast-goal)+'">'+(projected?'Est. ':'')+exactGap(r)+diff+'</strong></div><button id="openDay" type="button"></button>';
+ const original=changed?'<span>Original goal <b>'+fmt(r.original)+'</b></span>':'';
+ const pct=gap!==null&&Math.abs(gap)>=.05?' ('+delta(gap)+')':'';
+ const kind=r.reconciled?'Estimate from MTD':state;
+ $('monthDetailText').innerHTML=reported+'<span>'+kind+' <b>'+fmt(r.forecast)+'</b></span>'+original+'<span>'+label+' <b>'+fmt(goal)+'</b></span><span>'+(projected?'Estimated gap':'Gap')+' <b>'+exactGap(r)+pct+'</b></span>';
  const open=$('openDay');open.textContent='View '+shortDate(d);open.hidden=d<18||d>Math.min(calendarToday(),41);
  open.onclick=()=>viewReport(d);
 }
+function toggleCalendarSection(button,panel){
+ const show=$(panel).hidden;
+ $(panel).hidden=!show;
+ $(button).setAttribute('aria-expanded',String(show));
+}
+$('calOptionsToggle').onclick=()=>toggleCalendarSection('calOptionsToggle','calOptions');
+$('calMore').onclick=()=>toggleCalendarSection('calMore','calExact');
 function selectDate(d,focus=false){
  if(d<1||d>41||!monthCells[d])return;
  activeDay=d;
@@ -1955,7 +1976,7 @@ function browseCampaignDay(d,source='chart'){
  const index=weekIndex(d);
  if(selectedWeek!==index)shiftWeek(index);
  // The slider and its buttons already announce chart selections.
- $('dayDetail').setAttribute('aria-live',source==='chart'?'off':'polite');
+ $('calSummary').setAttribute('aria-live',source==='chart'?'off':'polite');
  selectDate(d,source==='gridKey');
  inspectVolume(d);
 }
@@ -3294,7 +3315,7 @@ function explainNumber(node){
    const source=(calendarPreview()?'Preview · ':'')+(changed?'Original '+fmt(r.original)+' → '+fmt(r.adjusted)+' after sharing the remaining '+(book.across?'campaign':'monthly')+' goal in proportion to the plan.':r.day>31?'January goals are working estimates.':'Original daily goal.');
    return [title,label+' '+fmt(r.forecast)+' against '+fmt(targetOf(r))+' · '+exactGap(r)+'.',source];
  }
- if(key==='calendar'||key==='date')return ['Daily comparison','The difference between the day’s finish and its goal, divided by that goal. Hatched dates are estimates. Select a date for the exact basis.'];
+ if(key==='calendar'||key==='date')return ['Daily app opens','The bold number shows how many people opened the app that day. On striped days it’s an estimate. The smaller number is the goal.','Adjusted spreads the remaining goal over open dates using confirmed totals. Select a day to see the gap.'];
 }
 // Keep help outside the number being read. Use the dialog layer for draft previews.
 ;(()=>{

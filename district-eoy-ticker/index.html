@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=calendar1">
+<link rel="stylesheet" href="ticker.css?v=clear1">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -292,21 +292,28 @@
       <p class="mini">* Latest partial report. Only Finish and Campaign include estimates. Figures for 1–17 Dec are rounded to the nearest thousand.</p>
     </div>
   </section>
-  <div data-explain="calendar" class="paper panel calendar" id="calendarPanel">
+  <div class="paper panel calendar" id="calendarPanel">
     <div class="calHead">
-      <div><h2>Daily opens and goals<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily comparison"></button></h2><span class="small" id="daySource"></span></div>
+      <div><h2 data-explain="calendar">Daily app opens<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily comparison"></button></h2><span class="small" id="daySource"></span></div>
       <div class="calTools">
-        <select id="calendarScenario" aria-label="Calendar forecast"></select>
         <div class="planSwitch" role="group" aria-label="Calendar goals"><button type="button" id="calendarOriginal" aria-pressed="true">Original</button><button type="button" id="calendarAdjusted" aria-pressed="false">Adjusted</button></div>
+        <button id="calOptionsToggle" type="button" aria-expanded="false" aria-controls="calOptions">Options</button>
       </div>
     </div>
-    <div id="calScope" hidden>
-      <select id="calendarBasis" aria-label="Spread remaining goals"><option value="month">Within each month</option><option value="campaign">Across campaign</option></select>
-      <span id="calRule"></span><button type="button" id="calEndPreview" hidden>End preview</button>
+    <div id="calOptions" hidden>
+      <label id="calForecastLabel">Forecast<select id="calendarScenario" aria-label="Calendar forecast"></select></label>
+      <label id="calScope" hidden>Spread goals<select id="calendarBasis" aria-label="Spread remaining goals"><option value="month">Within each month</option><option value="campaign">Across campaign</option></select></label>
+      <span id="calNote"></span><span id="calRule"></span>
     </div>
-    <div class="calGuide"><span>Opens in lakhs · Goal below</span><span>Hatched dates are estimates</span></div>
-    <div id="monthGrid"></div><div id="dayDetail" aria-live="polite"></div>
-    <p class="mini" id="calNote"></p>
+    <div id="calPreviewNotice" hidden><span id="calPreviewText"></span><button type="button" id="calEndPreview">End preview</button></div>
+    <div id="dayDetail">
+      <div class="calFocus"><div id="calSummary" aria-live="polite" aria-atomic="true"></div>
+        <button id="calMore" type="button" aria-controls="calExact" aria-expanded="false">Details</button>
+      </div>
+      <div id="calExact" hidden><div id="monthDetailText"></div><button id="openDay" type="button"></button></div>
+    </div>
+    <div class="calGuide"><span>Opens in lakhs</span><span>Striped days are estimates</span></div>
+    <div id="monthGrid"></div>
   </div>
 </section>
 <div id="depthInvite"><span id="depthText"></span><button type="button" id="depthOpen" aria-describedby="depthText">Open Nerd mode <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
@@ -386,7 +393,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=calendar1"></script>
+<script src="ticker.js?v=clear1"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
