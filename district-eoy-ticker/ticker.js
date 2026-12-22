@@ -554,7 +554,7 @@ function setupDay(reset=true){
  $('wallDate').textContent=longDate(selectedDay);
  renderReportHours();
 
- $('chartDate').textContent=shortDate(selectedDay);
+ $('chartDate').textContent=(anchor&&inferredClose(anchor)?'Inferred · ':'Reported · ')+shortDate(selectedDay);
  $('chartPrev').textContent=shortDate(priorDay);
  $('chartPrev').hidden=!priorLine.length;
  $('modelNote').hidden=!hasForecast(anchor);
@@ -674,7 +674,7 @@ const oldForecast=()=>overdue()||selectedDay<calendarToday();
 function renderForecastContext(){
  const forecast=hasForecast(anchor),stale=forecast&&oldForecast();
  const at=timeLabel(anchor.t)+' IST';
- $('chartPred').textContent=stale?'Past forecast':'Forecast';
+ $('chartPred').textContent=stale?'Estimate from '+timeLabel(anchor.t):'Forecast';
  $('forecastContext').hidden=!forecast;
  $('forecastStamp').hidden=!stale;
  if(!forecast)return;
@@ -823,7 +823,8 @@ function tick(force=false){
  $('todayLabel').textContent=(inferredClose(anchor)?'Inferred daily unique opens':final?'Daily unique app opens':reported?'Reported daily unique opens':'Estimated daily unique opens');
  digits(p.count);
  $('speed').hidden=false;
- $('speed').toggleAttribute('data-projected',lastOverdue&&!reported);
+ $('speed').toggleAttribute('data-projected',forecast&&!reported);
+ $('last').toggleAttribute('data-echo',!reported&&!ended);
  const pending=anchor.mtd===null;
  $('mtdTitle').textContent=pending?'Minimum MTD':!final&&anchor.reportedMtd?'Reported MTD':fullMonth(selectedDay)+' to date';
  $('mtd').textContent=fmt(pending?floorThrough(selectedDay):sourcedMtd(anchor));
@@ -832,7 +833,13 @@ function tick(force=false){
    goalPct(anchor.mtd,mtdGoal(selectedDay),1)+' of '+mtdGoalLabel(selectedDay)+' · '+(final?'through '+shortDate(selectedDay):(morning(anchor.t)?'Calculated at ':'As of ')+timeLabel(anchor.t));
  if(force||lastTick<0)closeAction(pending);
  updateMonth(p);
- $('closeTitle').textContent=final?'Daily target':p.close===null?'Forecast pending':oldForecast()?'Earlier midnight estimate':'Midnight forecast';
+ $('closeTitle').textContent=final?'Daily target':p.close===null?'Forecast pending':oldForecast()?'Midnight estimate':'Midnight forecast';
+ // Keep the input time next to a projection even as the estimated ticker advances.
+ if(force||lastTick<0){
+   const basis=$('forecastSource');
+   basis.hidden=final||p.close===null;
+   basis.textContent=basis.hidden?'':'Based on the '+timeLabel(anchor.t)+' IST report';
+ }
  $('close').textContent=final?fmt(goal):p.close===null?'—':fmt(p.close);
  $('margin').textContent=!goal?'Period goal covered':p.close===null?'Needs a report from 8 AM or later':targetDiff===0?'On target':fmt(Math.abs(targetDiff))+(targetDiff>=0?' above target':' below target');
  $('margin').dataset.tone=!goal||p.close===null||oldForecast()||!targetDiff?'':targetDiff>0?'up':'down';
@@ -840,6 +847,7 @@ function tick(force=false){
  const attained=goal?100*anchor.count/goal:100;
  const dialLabel=inferredClose(anchor)?'Inferred':final?'Final':'Reported';
  writeText('goalBasis',dialLabel);
+ if(force||lastTick<0)writeText('goalStamp',fmt(anchor.count)+(final?'':' at '+timeLabel(anchor.t)+' IST'));
  $('pct').textContent=goal?(document.body.classList.contains('wall')?basis:'')+goalPct(anchor.count,goal,1):'Covered';
  if(force||lastTick<0)$('progressCopy').style.setProperty('--completion',Math.min(100,attained)+'%');
  $('gap').textContent=!goal?'':(gap>0?fmt(gap)+(final?' short':' to go'):gap===0?(inferredClose(anchor)?'On target (est.)':'Target reached'):fmt(-gap)+' ahead');
@@ -987,7 +995,7 @@ function drawChart(t){
  out+=a.slice(1,-1).map(([s,n])=>'<circle cx="'+x(s)+'" cy="'+y(n)+'" r="'+(w>=440?2.6:1.65)+'" fill="var(--measured)" stroke="var(--canvas)" stroke-width="1"/>').join('');
  out+='<g id="reportedTag"><path d="M'+ax+' 25V'+ay+'" stroke="var(--measured)" opacity=".44" stroke-dasharray="2 4"/><rect x="'+tagLeft+'" y="0" width="'+tagWidth+'" height="25" rx="8" fill="#eee8ff"/><text class="stampLabel" x="'+(tagLeft+tagWidth/2)+'" y="17" fill="#5122b8" text-anchor="middle">'+label+'</text></g>';
  if(inferredClose(anchor))out+='<path class="inferredMark" transform="translate('+ax+' '+ay+')" d="M0 -6L6 0 0 6 -6 0Z"/>';
- else out+='<circle cx="'+ax+'" cy="'+ay+'" r="4.5" stroke="var(--measured)" stroke-width="2.6" fill="var(--surface)"/>';
+ else out+='<circle cx="'+ax+'" cy="'+ay+'" r="10" fill="var(--measured)" opacity=".13"/><circle cx="'+ax+'" cy="'+ay+'" r="5" stroke="var(--canvas)" stroke-width="2" fill="var(--measured)"/>';
  const toneNow=reported?'var(--measured)':'var(--projected)';
  out+='<path id="needle" stroke="'+toneNow+'" stroke-dasharray="3 4" opacity=".5"/><circle id="halo" r="11" fill="'+toneNow+'" opacity=".15"/><circle id="point" r="5.5" fill="'+toneNow+'" stroke="white" stroke-width="2"/><path id="cursor" stroke="#534a66" opacity="0"/><circle id="tracePoint" r="5" fill="#21172f" stroke="white" stroke-width="2" opacity="0"/>';
  out+='<circle id="priorPointMark" r="4.5" fill="var(--prior)" opacity="0" stroke="white" stroke-width="2"/><g id="inspectTag"><rect width="84" height="25" rx="8" fill="var(--ink)"/><text id="inspectTime" class="stampLabel" x="42" y="17" text-anchor="middle"></text></g>';
@@ -2350,6 +2358,7 @@ function emptyOverview(){
  $('ticker').setAttribute('aria-label',fmt(dailyTarget)+' target opens for '+shortDate(selectedDay));
  $('clock').textContent='IST';
  $('last').textContent=adjusted?('Original '+lakhs(today.original)+' · '+goalChange(today.adjusted-today.original).replace(/^./,c=>c.toLowerCase())+' through '+shortDate(plan.confirmedThrough)):'Reports through '+s;
+ $('forecastSource').hidden=true;
  $('closeTitle').textContent=shortDate(selectedDay)+' · Daily estimate';
  $('close').textContent=lakhs(today.forecast);
  $('margin').removeAttribute('data-tone');$('margin').textContent='Based on closed days. Hourly outlook from 8 AM.';

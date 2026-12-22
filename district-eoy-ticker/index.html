@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=clock2">
+<link rel="stylesheet" href="ticker.css?v=cutoff3">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -80,7 +80,7 @@
 <button id="reportHours" type="button" hidden aria-haspopup="dialog"></button>
 </div>
 <div class="side">
-<div data-explain="forecast"><h3><span id="closeTitle">Midnight forecast</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain midnight forecast or target"></button></h3><div class="big" id="close"></div><p class="sub" id="margin"></p></div>
+<div data-explain="forecast"><h3><span id="closeTitle">Midnight forecast</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain midnight forecast or target"></button></h3><div class="big" id="close"></div><p class="sub" id="margin"></p><p id="forecastSource" hidden></p></div>
 <div data-explain="month"><h3><span id="mtdTitle">December to date</span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain month to date"></button></h3><div class="big" id="mtd"></div><p class="sub" id="mtdCaption">Estimated including today</p><button id="seeMtd" type="button" hidden>See calculation</button><button type="button" id="addClose"  hidden>Enter previous close</button></div>
 </div>
 </div>
@@ -92,7 +92,7 @@
 <div data-explain="goal" class="trackbox" id="activeTrack">
 <div class="row">
 <span id="monthProgress" hidden></span><label id="targetLabel" class="target">Daily target <select id="goal" aria-label="Daily target"></select></label>
-<span id="eta"></span><div id="progressCopy" role="group" aria-labelledby="targetLabel goalBasis pct" aria-describedby="gap"><span id="goalBasis"></span><b id="pct"></b><span id="gap"></span><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily goal"></button></div>
+<span id="eta"></span><div id="progressCopy" role="group" aria-labelledby="targetLabel goalBasis goalStamp pct" aria-describedby="gap"><span class="measuredLine"><span id="goalBasis"></span> <span id="goalStamp"></span></span><b id="pct"></b><button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain daily goal"></button></div><span id="gap"></span>
 </div>
 <div class="track" id="barParent" aria-hidden="true"><div id="bar"></div><div id="reportedFill"></div></div>
 </div>
@@ -374,7 +374,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=clock1"></script>
+<script src="ticker.js?v=cutoff3"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

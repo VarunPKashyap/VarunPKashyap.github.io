@@ -3527,3 +3527,166 @@ body:not(.nerd) #dayBoard #speed[data-projected]{
 body:not(.nerd,.wall) #dayBoard .reading .run #speed[data-projected]:not([hidden]){
  background:none;border:0;padding:0;min-height:0;font-size:.84rem;color:var(--quiet)
 }
+
+/* Reading hierarchy. The counter can move, the goal line always uses a saved report. */
+html[data-theme=light] {
+ --sheet:#faf9ff; --overview:#f3f0ff; --control:#eae7f5; --rail:#e2dff0;
+ --frame:#e6e4ee; --surface:#fafafc; --quiet:#5e5d6b; --ink:#191824; --key:#5331bd
+}
+html[data-theme=dark] {
+ --sheet:#1b1923; --overview:#222030; --control:#322f42; --rail:#403c52;
+ --frame:#383543; --surface:#19191e; --key:#c3afff
+}
+body:not(.wall) #signal.wrap{min-height:62px;padding-block:10px}
+body:not(.wall) :is(#depthMode,#modes,.planSwitch) button{min-height:34px;font-size:.875rem;padding-inline:16px}
+body:not(.wall) #modes{background:var(--control)}
+body:not(.wall) #modes button[aria-pressed=true]{background:var(--canvas);color:var(--key);box-shadow:0 1px 4px #13044912}
+body:not(.wall) :is(button,select,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--key);outline-offset:3px}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero{
+ --pad:clamp(22px,2.7vw,38px); --col:58%;
+ grid-template-columns:minmax(0,var(--col)) minmax(0,1fr);grid-template-rows:auto auto;
+ grid-template-areas:"count summary" "goal summary";gap:0;
+ padding:0;margin:4px 0 clamp(18px,1.7vw,24px);background:linear-gradient(110deg,var(--overview),var(--sheet) 61%);
+ border:1px solid var(--frame);border-radius:24px;
+}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .reading{
+ align-self:start;min-width:0;padding:var(--pad) var(--pad) 0
+}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading h1{
+ font-size:clamp(1.04rem,3.5cqw,1.25rem);letter-spacing:-.03em;margin:22px 0 2px;color:var(--ink)
+}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading #ticker{
+ font-size:min(17.85cqw,6.25rem);letter-spacing:-.062em;line-height:1.09;color:var(--ink)
+}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading #ticker.wide{font-size:min(14.6cqw,5.4rem)}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading .run{margin-top:8px;min-height:0;gap:6px 15px}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading #last[data-echo]:has(.reportRef){display:none}
+body:not(.wall,.monthly) #dayBoard .reading .stamp #clock{font-size:.85rem;font-weight:500;letter-spacing:0}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading .run #speed[data-projected]:not([hidden]){
+ display:inline-flex!important;align-items:center;gap:7px;font-weight:500;font-size:.9rem;letter-spacing:-.012em;
+ font-variant-numeric:tabular-nums;background:none;border:0;min-height:22px;color:var(--key);padding:0
+}
+body:not(.wall,.monthly) #dayBoard .reading .run #speed svg{width:18px;height:18px}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side{
+ align-self:stretch;align-items:stretch;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 1fr;
+ gap:0;padding:0 var(--pad);border-left:1px solid var(--frame);background:var(--canvas);border-radius:0 23px 23px 0
+}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side>div{
+ display:flex;align-items:flex-start;flex-direction:column;justify-content:center;padding:21px 0;min-width:0;width:100%
+}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side>div+div{border-top:1px solid var(--frame)}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side h3{font-size:1rem;color:var(--quiet);line-height:1.35;letter-spacing:-.02em}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side .big{
+ font-size:clamp(1.62rem,10.4cqw,2.45rem);font-variant-numeric:tabular-nums;letter-spacing:-.048em;
+ color:var(--ink);margin:6px 0;line-height:1.13
+}
+body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side :is(.sub,#forecastSource){
+ font-size:.9rem;line-height:1.4;letter-spacing:-.012em;text-wrap:pretty
+}
+#forecastSource{margin:4px 0 0;color:var(--quiet)}
+body:not(.wall) #dayBoard .hero .side #seeMtd{font-size:.875rem;min-height:28px;padding:0}
+body:not(.wall,.monthly) #dayBoard #activeTrack:not([hidden]){
+ justify-self:stretch;width:auto;align-self:end;margin:22px var(--pad) calc(var(--pad) - 7px);min-width:0
+}
+body:not(.wall) #dayBoard #activeTrack .row{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:6px 12px;justify-items:start
+}
+body:not(.wall) #dayBoard #activeTrack #progressCopy{
+ grid-area:1/1/2/-1;display:grid;grid-template-columns:auto auto 1fr;grid-template-rows:auto auto;
+ align-items:center;justify-content:start;justify-items:start;gap:10px 6px;width:100%;aspect-ratio:auto;margin:0;
+ line-height:1.4;font-size:.92rem;letter-spacing:-.014em;text-align:left
+}
+body:not(.wall) #dayBoard #activeTrack #progressCopy:before{
+ display:block;position:static;grid-area:2/1/3/-1;height:9px;width:100%;border-radius:9px;mask:none;
+ background:linear-gradient(to right,var(--brand) 0 var(--completion),var(--rail) var(--completion) 100%)
+}
+body:not(.wall) #dayBoard #activeTrack #goalBasis{font-size:inherit;color:var(--quiet);font-weight:400}
+body:not(.wall) #dayBoard #activeTrack .measuredLine{grid-area:1/1;font-weight:500;line-height:1.45}
+body:not(.wall) #dayBoard #activeTrack #goalStamp{white-space:normal}
+body:not(.wall) #dayBoard #activeTrack #progressCopy #pct{grid-area:1/3;justify-self:end;font-size:1.09rem;font-weight:650;letter-spacing:-.02em}
+body:not(.wall) #dayBoard #activeTrack .row #targetLabel{
+ grid-area:2/1;justify-content:start;text-align:left;letter-spacing:-.015em;font-size:.9rem;gap:0 6px;max-width:100%
+}
+body:not(.wall) #dayBoard #activeTrack #targetLabel #goal{font-size:.915rem;min-height:32px;max-width:100%;text-align:left}
+body:not(.wall) #dayBoard #activeTrack .row #gap:not(:empty){
+ display:inline;grid-area:2/2;justify-self:end;font-size:.9rem;color:var(--quiet);font-weight:500;text-align:right;
+ line-height:1.4;letter-spacing:-.012em;white-space:normal;font-variant-numeric:tabular-nums
+}
+body:not(.wall) #dayBoard #activeTrack .row #gap:before{content:none}
+body:not(.wall) #dayBoard #activeTrack .row #eta{grid-area:3/1/4/-1;justify-self:start;text-align:left}
+body.wall :is(#goalStamp,#forecastSource){display:none}
+body:not(.wall) #dayBoard :is(#opensChart,#ratePath,#resultsPanel,#hourPanel,#sessionSection),body:not(.wall) #decPage :is(.panel,.paper){
+ border:1px solid var(--frame);border-radius:22px;box-shadow:none
+}
+body:not(.wall) #dayBoard #opensChart{background:var(--canvas)}
+body:not(.wall) #dayBoard #opensChart .legend{gap:8px 20px;margin:12px 0 5px;display:flex;flex-wrap:wrap}
+body:not(.wall) #dayBoard #opensChart .legend .key{font-size:.875rem;font-weight:500}
+body:not(.wall) #opensChart #chartGaps{font-size:.84rem;line-height:1.45}
+body:not(.wall) #dayBoard #opensChart #plot{height:clamp(216px,26vh,300px)}
+body:not(.wall) #dayBoard #opensChart #tip .compareCell strong{font-variant-numeric:tabular-nums}
+@media(max-width:860px){
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero{--col:56%;--pad:20px}
+ body:not(.wall) #dayBoard #opensChart{margin-top:0}
+}
+@media(max-width:760px){
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero{
+  --pad:clamp(15px,4.6vw,24px);grid-template-columns:minmax(0,1fr);grid-template-areas:"count" "goal" "summary";grid-template-rows:auto auto auto;
+  margin:12px 0 16px;border-radius:19px
+ }
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side{
+  border:0;border-top:1px solid var(--frame);border-radius:0 0 18px 18px;grid-template-columns:1fr 1fr;
+  grid-template-rows:auto;column-gap:var(--pad);align-items:start;justify-items:stretch
+ }
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side>div{justify-content:start;padding:var(--pad) 0}
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side>div+div{border:0}
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side h3{font-size:.91rem;gap:4px;letter-spacing:-.018em}
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side .big{font-size:clamp(1.12rem,7.35cqw,2rem)}
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side :is(.sub,#forecastSource){font-size:.84rem;letter-spacing:-.01em}
+ body:not(.wall) #signal.wrap{padding-block:10px 0;min-height:0}
+ body:not(.wall) #dayBoard #activeTrack:not([hidden]){margin-top:16px}
+ body:not(.wall) #dayBoard #activeTrack .row{gap:5px 10px}
+ body:not(.wall) #dayBoard :is(#opensChart,#ratePath,#resultsPanel,#hourPanel,#sessionSection),body:not(.wall) #decPage :is(.panel,.paper){border-radius:18px}
+ body:not(.wall) #dayBoard #opensChart #plot{height:196px}
+ body:not(.wall) #dayBoard #opensChart .legend{gap:8px 12px}
+ body:not(.wall) #dayBoard #opensChart .legend .key{font-size:.81rem}
+ body:not(.wall) #dayBoard .reading .stamp #clock{font-size:.79rem}
+ body:not(.wall) :is(#depthMode,#modes,.planSwitch) button{font-size:.83rem;min-height:35px;padding-inline:12px}
+}
+@media(max-width:460px){
+ body:not(.wall) #dayBoard #activeTrack #progressCopy{font-size:.83rem;gap:8px 4px}
+ body:not(.wall) #dayBoard #activeTrack .row #targetLabel,body:not(.wall) #dayBoard #activeTrack .row #gap:not(:empty),
+ body:not(.wall) #dayBoard #activeTrack #targetLabel #goal{font-size:.84rem}
+ body:not(.wall) #dayBoard #activeTrack #progressCopy #pct{font-size:.98rem}
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading h1{margin-top:15px}
+ body:not(.wall) #dayBoard #activeTrack .measuredLine{max-width:100%}
+ body:not(.wall) #dayBoard #activeTrack #goalStamp{display:block}
+}
+@media(max-width:370px){
+ body:not(.wall) :is(#depthMode,#modes) button{min-height:34px;padding-inline:9px}
+ body:not(.wall) #dayBoard .reading .stamp #clock{font-size:.74rem}
+}
+@media(pointer:coarse){
+ body:not(.wall) :is(#depthMode,#modes,.planSwitch) button,body:not(.wall) #dayBoard #activeTrack #targetLabel #goal{min-height:40px}
+}
+body.monthly:not(.wall) #decPage .paper.monthHero{
+ padding:clamp(16px,2.6vw,34px);margin-top:5px;background:var(--canvas)
+}
+body:not(.wall) #dayBoard .hero #progressCopy #goalStamp{color:var(--ink);font-weight:550}
+body:not(.wall,.monthly) #dayBoard .hero #activeTrack .row #gap{white-space:nowrap}
+@media(max-width:760px){
+ body:not(.wall) #dayBoard .hero .side #margin[data-tone]:not([data-tone=""]){background:none;padding:0}
+ body:not(.wall) #dayBoard .hero #reviewGaps{font-size:.83rem}
+ body:not(.wall) #dayBoard #opensChart .legend{display:grid;grid-template-columns:1fr auto;justify-items:start;gap:7px 10px}
+ body:not(.wall) #dayBoard #opensChart .legend .key{white-space:normal;line-height:1.35}
+ body:not(.wall) #dayBoard #opensChart .legend .key:before{flex-shrink:0}
+ body.monthly:not(.wall) #decPage .paper.monthHero{margin-top:12px}
+}
+@media(max-width:370px){
+ body:not(.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side h3{font-size:.875rem}
+ body:not(.wall) #dayBoard .hero .reading .stamp #modes button{padding-inline:7px;font-size:.8rem}
+ body:not(.wall) #dayBoard .hero .reading .stamp{gap:6px}
+ body:not(.wall) #dayBoard .hero .reading .stamp #clock{font-size:.72rem}
+}
+@media(max-width:420px){
+ body.monthly #decPage .monthHero .targets article h3 span{display:block;white-space:nowrap;margin:3px 0 0;font-size:.8rem}
+}
