@@ -536,7 +536,7 @@ function showCloseReview(){
  box.innerHTML=header+'<div class="checkPair">'+cards+'</div><p>Uses the latest reading in the first 15 minutes of each hour from 19 Dec. Both methods use the same cutoff. Positive bias means the estimate ran high. Corrections and late entries can change this replay.</p>';
 }
 let lastOverdue=false;
-function setupDay(reset=true){
+function setupDay(reset=true,inspectionDay=selectedDay){
  extra=allReports.filter(a=>dayOf(a)===selectedDay);
  anchor=latestFor(selectedDay);
  renderResults();
@@ -574,7 +574,7 @@ function setupDay(reset=true){
  $('modes').hidden=!hasForecast(anchor);
  $('staticState').hidden=!!hasForecast(anchor);
  $('staticState').textContent=!anchor?'Awaiting first report':anchor.t===86400?'Final':'Reported';
- if(reset){activeDay=selectedDay;reported=selectedDay<calendarToday()||selectedDay===reportedDay;prev='';}
+ if(reset){activeDay=inspectionDay;reported=selectedDay<calendarToday()||selectedDay===reportedDay;prev='';}
  // Freshness governs warnings and measured rates, not the existing estimate.
  // With a valid reading the estimate follows the same projected curve until IST midnight.
  lastOverdue=overdue();
@@ -1265,7 +1265,8 @@ function mergeShared(result){
    const cold=!hasForecast(anchor)||overdue()||lastOverdue;
    previewPlan=false;
    acceptReports(result.reports);
-   setupDay(cold);
+   // A first or overdue reading resets the ticker, but the viewer may be inspecting another date.
+   setupDay(cold,activeDay);
  }
  syncState('Shared dashboard');signal();renderReportHours();
 }
