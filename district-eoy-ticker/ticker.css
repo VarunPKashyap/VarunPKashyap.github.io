@@ -3782,3 +3782,44 @@ body:not(.nerd,.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)):has(#trendT
 @media(max-width:860px){
  body:not(.nerd,.wall,.monthly) #dayBoard:has(#trendToggle[aria-expanded=true]) #ratePath:not([hidden]){margin-bottom:var(--gutter)}
 }
+
+/* Phone reading order: daily count, reported progress, forecast, month. */
+@media(max-width:560px){
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero{
+  background:var(--canvas);margin-top:6px;
+ }
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading h1{margin-top:16px;color:var(--quiet);font-size:.96rem;font-weight:500}
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .reading .run{margin-top:5px;row-gap:0}
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero .reading #reviewGaps{font-weight:500;font-size:.8rem}
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero #activeTrack:not([hidden]){margin-top:12px}
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side{
+  display:block;padding-inline:var(--pad);background:var(--surface)
+ }
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side>div{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 6px;padding:14px 0
+ }
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side>div+div{border-top:1px solid var(--frame)}
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side h3{
+  min-width:0;font-size:.91rem;font-weight:500;letter-spacing:-.022em;
+ }
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side .big{
+  justify-self:end;font-size:clamp(1.08rem,5.6vw,1.36rem);margin:0;letter-spacing:-.035em
+ }
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero .side :is(.sub,#forecastSource,#addClose){grid-column:1/-1;justify-self:start;margin:0}
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero .side :is(.sub,#forecastSource){font-size:.83rem;line-height:1.45}
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero .side #seeMtd{grid-column:2;justify-self:end;margin:0;font-size:.81rem;min-height:32px}
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero .side #mtdCaption:has(+ #seeMtd:not([hidden])){grid-column:1}
+ /* The progress line already dates the report. Always repeat it for stale or offline forecasts. */
+ body:not(.wall,.nerd,.monthly):has(#signalText:not(.warning)) #dayBoard:has(#forecastStamp[hidden]) .hero:has(#activeTrack:not([hidden]) #goalStamp:not(:empty)) #forecastSource{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+ }
+}
+@media(max-width:560px){
+ body:not(.wall,.nerd,.monthly) #dayBoard #activeTrack #progressCopy #pct{white-space:nowrap}
+ body:not(.wall,.nerd,.monthly) #dayBoard #activeTrack #progressCopy{grid-template-columns:minmax(0,auto) auto minmax(max-content,1fr)}
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero .side #mtdCaption{text-wrap:balance}
+ body:not(.wall,.nerd,.monthly) #dayBoard .hero .side h3{gap:3px}
+}
+@media(max-width:370px){
+ body:not(.wall,.nerd,.monthly) #dayBoard:has(#hourPage:not(.noData)) .hero .side h3{font-size:.84rem}
+}
