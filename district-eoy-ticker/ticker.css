@@ -3746,3 +3746,39 @@ html[data-theme] #calendarPanel #monthGrid .day.projection{background:repeating-
  #calendarPanel .calGuide{font-size:.78rem}
  #calendarPanel #monthGrid{gap:3px;margin-inline:-4px}
 }
+
+/* Noob keeps the daily reading and verified results together. */
+#trendToggle{display:none}
+body:not(.nerd,.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) #trendToggle{
+ display:flex;grid-area:toggle;align-items:center;justify-content:flex-start;gap:10px;min-height:48px;
+ margin:0;width:100%;min-width:0;padding:10px 16px;color:var(--ink);background:var(--surface);
+ border:1px solid var(--hair);border-radius:14px;font-size:.94rem;font-weight:600;letter-spacing:-.02em;text-align:left;
+}
+#trendToggle svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#trendToggle svg:first-child{color:var(--key)}
+#trendToggle svg:last-child{margin-left:auto}
+#trendToggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+#trendToggle small{font-size:.8rem;line-height:1.3;color:var(--quiet);font-weight:450;letter-spacing:normal}
+#trendToggle small:empty,#trendToggle[aria-expanded=true] small{display:none}
+body:not(.nerd,.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)) #trendToggle[aria-expanded=true]{margin-bottom:var(--gutter)}
+#trendToggle:focus-visible{outline:2px solid var(--key);outline-offset:3px}
+body:not(.nerd,.wall,.monthly) #dayBoard #trendToggle:hover{background:var(--tint)}
+body:not(.nerd,.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)):has(#trendToggle[aria-expanded=false]){
+ grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "toggle" "actual";row-gap:0
+}
+body:not(.nerd,.wall,.monthly) #dayBoard:has(#trendToggle[aria-expanded=false]) :is(#opensChart,#ratePath){display:none!important}
+body:not(.nerd,.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)):has(#trendToggle[aria-expanded=true]){
+ grid-template-areas:"main main" "toggle toggle" "chart pace" "actual actual";row-gap:0
+}
+body:not(.nerd,.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)):has(#trendToggle[aria-expanded=true]):has(#ratePath[hidden]){
+ grid-template-areas:"main main" "toggle toggle" "chart chart" "actual actual"
+}
+@media(max-width:860px){
+ body:not(.nerd,.wall,.monthly) #dayBoard:has(#hourPage:not(.noData)):has(#trendToggle[aria-expanded=true]):has(#ratePath){
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "toggle" "pace" "chart" "actual"
+ }
+}
+@media(max-width:929px){#trendToggle small{display:none}}
+@media(max-width:860px){
+ body:not(.nerd,.wall,.monthly) #dayBoard:has(#trendToggle[aria-expanded=true]) #ratePath:not([hidden]){margin-bottom:var(--gutter)}
+}

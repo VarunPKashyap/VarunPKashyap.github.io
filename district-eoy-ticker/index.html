@@ -17,7 +17,7 @@
 <link rel="icon" type="image/svg+xml" href="/district-eoy-ticker/favicon.svg">
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-400-8c5f5ef2f31c.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="/district-eoy-ticker/fonts/inter-700-2d245f43a440.woff" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="ticker.css?v=clear1">
+<link rel="stylesheet" href="ticker.css?v=glance1">
 </head>
 <body>
 <div id="pagesLoad" role="status">
@@ -97,6 +97,11 @@
 <div class="track" id="barParent" aria-hidden="true"><div id="bar"></div><div id="reportedFill"></div></div>
 </div>
 </section>
+<button id="trendToggle" type="button" aria-expanded="false" aria-controls="opensChart ratePath">
+ <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17l6-7 5 4 7-9M3 21h18"/></svg>
+ <span>Trend &amp; pace</span><small id="trendCoverage"></small>
+ <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+</button>
 <div id="ratePath" data-explain="perSecond" hidden>
   <div class="paceHead"><h3>Opens per second<button type="button" class="mathInfo" aria-expanded="false" aria-label="Explain opens per second"></button></h3><span id="paceAsOf"></span></div>
   <div class="paceRow"><span id="recentLabel"></span><span class="paceRail" aria-hidden="true"><i id="recentBar"></i></span><b id="recentRate"></b><small id="rateFrom"></small></div>
@@ -393,7 +398,7 @@
  <p class="widgetFine">Opens the latest reported count. No extra app or password required.</p>
 </dialog>
 <div id="notice" role="status" hidden></div>
-<script src="ticker.js?v=keepday1"></script>
+<script src="ticker.js?v=glance1"></script>
 <!--
 Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

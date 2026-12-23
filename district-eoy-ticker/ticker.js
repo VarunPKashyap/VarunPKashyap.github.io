@@ -446,6 +446,7 @@ function renderCoverage(){
    }
  }
  panel.hidden=jump.hidden=!days.length;
+ $('trendCoverage').textContent='';
  if(panel.hidden||panel.dataset.day!==String(selectedDay))panel.open=false;
  panel.dataset.day=String(selectedDay);
  if(!days.length){$('gapDays').replaceChildren();return}
@@ -455,6 +456,7 @@ function renderCoverage(){
  $('gapKind').textContent=[span,hours?hours+' missing open report'+(hours===1?'':'s'):'',closes?closes+' pending close'+(closes===1?'':'s'):''].filter(Boolean).join(' · ');
  const current=days.find(r=>r.d===selectedDay);
  const n=current?.missing.length;
+ if(n)$('trendCoverage').textContent=n+' missing hourly report'+(n===1?'':'s');
  $('gapLink').textContent=n?n+' missing open report'+(n===1?'':'s')+(selectedDay===calendarToday()?' today':' on '+shortDate(selectedDay)):'Review report gaps';
  const active=document.activeElement?.dataset?.repair;
  $('gapDays').innerHTML=days.map(({d,missing,labels,stripes,count,close,inferred})=>{
@@ -467,7 +469,13 @@ function renderCoverage(){
  }).join('');
  if(active)(Array.from($('gapDays').querySelectorAll('button')).find(b=>b.dataset.repair===active)||panel.querySelector('summary')).focus({preventScroll:true});
 }
+function showTrend(open){
+ $('trendToggle').setAttribute('aria-expanded',String(open));
+ if(open)fitPlot();
+}
+$('trendToggle').onclick=()=>showTrend($('trendToggle').getAttribute('aria-expanded')!=='true');
 $('reviewGaps').onclick=()=>{
+ if(!document.body.classList.contains('nerd'))showTrend(true);
  const panel=$('gapReview');panel.open=true;
  panel.querySelector('summary').focus({preventScroll:true});
  panel.scrollIntoView?.({block:'center'});
@@ -1176,7 +1184,7 @@ const syncState=(label,warn=false)=>{
  $('syncWarning').hidden=!warn;
  if(warn)$('ratePath').hidden=true;
  else if(anchor&&$('ratePath').hidden)paintPace();
- if(warn){$('gapReview').hidden=$('reviewGaps').hidden=true;lastCoverageKey=''}
+ if(warn){$('trendCoverage').textContent='';$('gapReview').hidden=$('reviewGaps').hidden=true;lastCoverageKey=''}
  if(warn)$('syncWarning').textContent=allReports.length||version>=0?'Reconnecting. Displayed figures may be out of date.':'No saved reports on this device. Retrying automatically.';
 };
 const summary=()=>anchor?(inferredClose(anchor)?'Inferred close · ':'Latest report · ')+fmt(anchor.count)+(inferredClose(anchor)?' · From MTD':anchor.t===86400?' · Final':' at '+timeLabel(anchor.t)+' IST'):'First report for '+shortDate(selectedDay);
