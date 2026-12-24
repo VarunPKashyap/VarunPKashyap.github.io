@@ -177,6 +177,35 @@ function observedAt(line,t){
 const atPrior=t=>observedAt(priorLine,t);
 const inferredClose=r=>r?.source==='balance';
 const countBasis=()=>inferredClose(anchor)?' inferred':reported?' reported':' estimated';
+// Historical CSV posts are view-only. A zero in the opens column means
+// session data only. Never feed posting times to the model or to the editor.
+// [Dec date, IST minute posted, daily opens, sessions, previous, yesterday, last week]
+const csvPosts=seedObject.csvPosts??[];
+// Skip historical replays and cached revisions older than the reviewed file.
+const csvAvailable=()=>version>=75&&Date.now()>=Date.UTC(2026,11,24,6,15,44);
+function csvHistory(d=selectedDay){
+ if(d<21||d>24||!csvAvailable())return [];
+ const saved=allReports.filter(r=>dayOf(r)===d);
+ if(!saved.length)return [];
+ const rows=[];
+ for(const [date,minute,count] of csvPosts){
+   if(date!==d||!count)continue;
+   const t=minute*60,h=Math.floor(t/3600);
+   // A real report in this slot always wins, regardless of minute. Keep only
+   // readings bounded by later records and compatible with past corrections.
+   if(saved.some(r=>Math.floor(r.t/3600)===h))continue;
+   const next=saved.find(r=>r.t>t);
+   const floor=Math.max(saved.findLast(r=>r.t<t)?.count??0,rows.at(-1)?.[1]??0);
+   if(next&&count>=floor&&count<=next.count)rows.push([t,count]);
+ }
+ return rows;
+}
+function displayedHistory(points){
+ const posts=csvHistory();
+ return posts.length?points.concat(posts).sort((a,b)=>a[0]-b[0]):points;
+}
+function chartHistory(){return displayedHistory(measuredPoints(selectedDay))}
+function postedAt(t){return csvHistory().some(([time])=>time===t)}
 function measuredPoints(d){
  if(d===17)return history17.slice(1);
  const actual=allReports.filter(r=>dayOf(r)===d&&!inferredClose(r)).map(r=>[r.t,r.count]);
@@ -420,6 +449,8 @@ shortDateControl?.addEventListener?.('change',formatDateSelect);
 function reportCoverage(d){
  const due=d<calendarToday()?23:Math.min(23,Math.floor((secondsIST()-900)/3600));
  const saved=new Set(allReports.filter(r=>dayOf(r)===d&&r.t<86400).map(r=>Math.floor(r.t/3600)));
+ const csv=csvHistory(d);
+ for(const [time] of csv)saved.add(Math.floor(time/3600));
  const missing=[];
  const stripes=Array.from({length:24},(_,h)=>{
    const absent=h<=due&&!saved.has(h);
@@ -434,7 +465,7 @@ function reportCoverage(d){
  }
  const last=latestFor(d);
  const close=d<calendarToday()&&!hasClose(last);
- return {d,missing,labels:spans.join(', '),stripes,count:saved.size,close,inferred:inferredClose(last)};
+ return {d,missing,labels:spans.join(', '),stripes,count:saved.size,csvCount:csv.length,close,inferred:inferredClose(last)};
 }
 function renderCoverage(){
  const panel=$('gapReview'),jump=$('reviewGaps');
@@ -459,11 +490,11 @@ function renderCoverage(){
  if(n)$('trendCoverage').textContent=n+' missing hourly report'+(n===1?'':'s');
  $('gapLink').textContent=n?n+' missing open report'+(n===1?'':'s')+(selectedDay===calendarToday()?' today':' on '+shortDate(selectedDay)):'Review report gaps';
  const active=document.activeElement?.dataset?.repair;
- $('gapDays').innerHTML=days.map(({d,missing,labels,stripes,count,close,inferred})=>{
+ $('gapDays').innerHTML=days.map(({d,missing,labels,stripes,count,csvCount,close,inferred})=>{
    const action=(kind,name)=>'<button type="button" title="Open the protected editor" data-repair="'+d+'-'+kind+'" aria-label="'+name+' for '+shortDate(d)+'">'+name+'</button>';
    const state=close?(inferred?'Close inferred from MTD':'Daily close pending'):'';
    return '<div class="coverageRow"><div><h3>'+shortDate(d)+(d===calendarToday()?' · Today':'')+
-    '<span>'+count+' open report'+(count===1?'':'s')+' saved</span></h3><div class="hourStripe" aria-hidden="true">'+stripes+'</div>'+
+    '<span>'+(csvCount?(count-csvCount)+' saved · '+csvCount+' from CSV':count+' open report'+(count===1?'':'s')+' saved')+'</span></h3><div class="hourStripe" aria-hidden="true">'+stripes+'</div>'+
     '<p>'+[labels?'No snapshot at '+labels:'',state].filter(Boolean).join(' · ')+'</p><p class="sessionCoverNote">'+sessionSummary(d)+'</p></div><div class="repairActions">'+
     (missing.length?action('hours','Paste hours'):'')+(close?action('close','Paste close'):'')+'</div></div>';
  }).join('');
@@ -502,10 +533,12 @@ function renderReportHours(){
  hours.hidden=selectedDay!==calendarToday()||selectedDay===18||!anchor;
  if(!hours.hidden){
    const stamps=new Set(extra.filter(r=>r.t<86400).map(r=>Math.floor(r.t/3600)));
+   const posted=new Set(csvHistory().map(([t])=>Math.floor(t/3600)));
+   for(const h of posted)stamps.add(h);
    const newest=Math.max(-1,...stamps);
    hours.title=stamps.size+' of 24 hourly snapshots · View report health';
    hours.setAttribute('aria-label',hours.title);
-   hours.innerHTML=Array.from({length:24},(_,h)=>'<span class="'+(h===newest?'latest':stamps.has(h)?'logged':h<=due?'missing':'')+'" title="'+pad(h)+':00 IST · '+(stamps.has(h)?'Saved':h<=due?'Missing':'Pending')+'"></span>').join('');
+   hours.innerHTML=Array.from({length:24},(_,h)=>'<span class="'+(h===newest?'latest':stamps.has(h)?'logged':h<=due?'missing':'')+'" title="'+pad(h)+':00 IST · '+(posted.has(h)?'CSV post':stamps.has(h)?'Saved':h<=due?'Missing':'Pending')+'"></span>').join('');
  }
 }
 // Fixed evening checkpoints, one eligible pair per day. This is a
@@ -737,14 +770,14 @@ function hours(t){
  $('outlook').innerHTML=data.map(({s,total,add})=>'<div class="hrow'+(s===next?' active':'')+'"><span>'+timeLabel(s)+'</span><span class="hbar"><b style="width:'+100*add/high+'%"></b></span><span>'+fmt(add)+'</span><span>'+lakhs(total)+'</span></div>').join('');
  const minutes=times.length?Math.round((times[0]-anchor.t)/60):0;
  $('hourNote').textContent=!times.length?'':'First interval · '+timeLabel(anchor.t)+' to '+timeLabel(times[0])+' ('+minutes+' min).';
- const snapshots=observations().filter(([time,n])=>time>0||n>0);
+ const snapshots=displayedHistory(observations()).filter(([time,n])=>time>0||n>0);
  const rows=snapshots.map(([time,n],i)=>{
     const [lastTime,lastValue]=snapshots[i-1]||[0,0];
     const entry=extra.find(r=>r.t===time),duration=(time-lastTime)/60;
     const stamp=time===86400?'Midnight':timeLabel(time);
     if(inferredClose(entry))return '<tr><th scope="row">Midnight<small>Inferred from MTD</small></th><td>—</td><td>—</td><td>'+fmt(n)+'</td></tr>';
     const label=stamp;
-    return '<tr><th scope="row">'+label+'<small>'+sourceName(entry)+'</small></th><td'+(duration>75?' class="slow"':'')+'>'+duration+'m</td><td>+'+fmt(n-lastValue)+'</td><td>'+fmt(n)+'</td></tr>';
+    return '<tr><th scope="row">'+label+'<small>'+(postedAt(time)?'CSV post':sourceName(entry))+'</small></th><td'+(duration>75?' class="slow"':'')+'>'+duration+'m</td><td>+'+fmt(n-lastValue)+'</td><td>'+fmt(n)+'</td></tr>';
  }).reverse().join('');
  $('reportLog').innerHTML='<div class="scrollog" tabindex="0" aria-label="Reports for '+editorDate(selectedDay)+' in IST"><table><thead><tr><th>'+shortDate(selectedDay)+' · IST</th><th>Span</th><th>Added</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="mini">Amber marks gaps over 75 minutes. Use Update to add or correct reports.</p>';
 
@@ -756,7 +789,7 @@ function projectionTimes(){
 function getExportData(){
  return {date:longDate(selectedDay),iso:isoDate(selectedDay),reported:anchor,
    forecast:hasForecast(anchor)?project(anchor,86400).count:null,target:goal,
-   reports:anchor?observations().filter(([s,n])=>s||n):[],
+   reports:anchor?displayedHistory(observations()).filter(([s,n])=>s||n):[],
    projections:projectionTimes().map(t=>[t,project(anchor,t).count]),final:anchor?.t===86400};
 }
 // These are rates between two cumulative readings and from the latest
@@ -928,7 +961,7 @@ function drawChart(t){
  if(!anchor)return;
  const w=plot.clientWidth,h=plot.clientHeight;if(w<100||h<100)return;
  const left=w<400?34:39,right=w-12,bottom=h-29,top=17;
- const a=measuredPoints(selectedDay),fc=[[anchor.t,anchor.count],...projectionTimes().map(s=>[s,project(anchor,s).count])];
+ const a=chartHistory(),fc=[[anchor.t,anchor.count],...projectionTimes().map(s=>[s,project(anchor,s).count])];
  const high=Math.max(1,priorLine.at(-1)?.[1]||0,goal,anchor.count,fc.at(-1)[1]);
  const step=high<=1250000?250000:high<=2500000?500000:high<=5000000?1000000:Math.ceil(high/5000000)*1000000;
  const rows=Math.max(2,Math.ceil(high/step)),max=rows*step;
@@ -963,7 +996,8 @@ function drawChart(t){
  const actualSpans=groups(a),priorSpans=groups(priorLine);
  const missingLines=actualSpans.length>1||priorSpans.length>1;
  $('chartGaps').toggleAttribute('data-inferred',inferredClose(anchor));
- $('chartGaps').hidden=!missingLines&&!inferredClose(anchor);
+ const posts=csvHistory();
+ $('chartGaps').hidden=!missingLines&&!inferredClose(anchor)&&!posts.length;
  // A later cumulative reading resolves the interval total, never the hourly split.
  const gaps=actualSpans.slice(1).map((part,i)=>[actualSpans[i].at(-1),part[0]]).filter(([start])=>start[0]>0);
  const range=gaps.sort((a,b)=>(b[1][0]-b[0][0])-(a[1][0]-a[0][0]))[0];
@@ -977,6 +1011,7 @@ function drawChart(t){
  }
  const gapCopy=range&&range[1][1]>=range[0][1]?fmt(range[1][1]-range[0][1])+' new opens from '+timeLabel(range[0][0])+' to '+timeLabel(range[1][0])+'. Hourly split unavailable.':missingLines?'Line breaks mark gaps over 2½ hours.':'';
  $('chartGaps').textContent=[gapCopy,inferredClose(anchor)?'The hollow diamond marks a close inferred from MTD.':''].filter(Boolean).join(' ');
+ if(posts.length)$('chartGaps').textContent+=($('chartGaps').textContent?' ':'')+'Open circles show CSV posting times in IST.';
  if(range&&range[1][1]>=range[0][1]){
    const lead=document.createElement('strong');
    lead.textContent=fmt(range[1][1]-range[0][1])+' new opens';
@@ -1001,6 +1036,7 @@ function drawChart(t){
    if(right-width>tagLeft+tagWidth+6)out+='<g id="forecastTag"><path d="M'+right+' 25V'+(endY-6)+'" stroke="var(--projected)" opacity=".45" stroke-dasharray="2 4"/><rect x="'+(right-width)+'" width="'+width+'" height="25" rx="8" fill="#dff6f0"/><text class="stampLabel" x="'+(right-width/2)+'" y="17" text-anchor="middle" fill="#065f4e">'+finish+'</text></g>';
  }
  out+=a.slice(1,-1).map(([s,n])=>'<circle cx="'+x(s)+'" cy="'+y(n)+'" r="'+(w>=440?2.6:1.65)+'" fill="var(--measured)" stroke="var(--canvas)" stroke-width="1"/>').join('');
+ for(const [t,n] of posts)out+='<circle class="csvPost" cx="'+x(t)+'" cy="'+y(n)+'" r="3.2" stroke="var(--measured)" stroke-width="1.7" fill="var(--canvas)"/>';
  out+='<g id="reportedTag"><path d="M'+ax+' 25V'+ay+'" stroke="var(--measured)" opacity=".44" stroke-dasharray="2 4"/><rect x="'+tagLeft+'" y="0" width="'+tagWidth+'" height="25" rx="8" fill="#eee8ff"/><text class="stampLabel" x="'+(tagLeft+tagWidth/2)+'" y="17" fill="#5122b8" text-anchor="middle">'+label+'</text></g>';
  if(inferredClose(anchor))out+='<path class="inferredMark" transform="translate('+ax+' '+ay+')" d="M0 -6L6 0 0 6 -6 0Z"/>';
  else out+='<circle cx="'+ax+'" cy="'+ay+'" r="10" fill="var(--measured)" opacity=".13"/><circle cx="'+ax+'" cy="'+ay+'" r="5" stroke="var(--canvas)" stroke-width="2" fill="var(--measured)"/>';
@@ -1020,27 +1056,30 @@ function positionNow(t,n){
 // Compare actual readings at identical IST cutoffs. Never reuse the synthetic
 // start of curve, an MTD-inferred close or an extrapolated value as a match.
 function readComparison(time){
- const points=measuredPoints(selectedDay);
+ const points=chartHistory(),csv=postedAt(time);
  $('reportSteps').hidden=points.length<2;
  $('prevReading').disabled=!points.length||time<=points[0][0];
  $('nextReading').disabled=!points.length||time>=points.at(-1)[0];
  const inferred=time===anchor.t&&inferredClose(anchor),future=time>anchor.t;
  const current=inferred?anchor.count:future?project(anchor,time).count:observedAt(points,time);
  const actual=!future&&!inferred&&points.some(p=>p[0]===time);
- const mode=inferred?'Inferred':future?(oldForecast()?'Past forecast':'Forecast'):actual?'Reported':current===null?'No reading':'Interpolated';
+ const mode=csv?'CSV post':inferred?'Inferred':future?(oldForecast()?'Past forecast':'Forecast'):actual?'Reported':current===null?'No reading':'Interpolated';
  const previous=priorLine.find(p=>p[0]===time);
  // If a report is a few minutes earlier, show its real time instead of
  // estimating the missing value. Withhold the delta until the clocks match.
  const nearby=actual&&!previous?priorLine.findLast(([t])=>time>t&&time-t<=900):null;
  const prior=nearby?nearby[1]:atPrior(time);
- const matched=actual&&previous&&time>0;
+ const matched=!csv&&actual&&previous&&time>0;
  const diff=matched?current-prior:null;
  const clock=t=>t===86400?'Midnight':timeLabel(t);
  const dateLabel=(d,t)=>shortDate(d)+' · '+clock(t);
  const count=n=>n===null?'—':fmt(n);
  const sign=n=>n<0?'−':n>0?'+':'';
  let note='',value='',caption='Difference',mood='';
- if(matched){
+ if(csv){
+   value='—';
+   note='CSV posting time. No exact cutoff comparison.';
+ }else if(matched){
    const pct=prior>0?diff*100/prior:null;
    caption=diff>0?'Ahead':diff<0?'Behind':'On par';
    value=sign(diff)+fmt(Math.abs(diff));
@@ -1074,7 +1113,7 @@ function readComparison(time){
  const priorEstimate=prior!==null&&!previous&&!nearby;
  const currText=(mode==='Interpolated'||future?'≈ ':'')+count(current);
  const prevText=(priorEstimate?'≈ ':'')+count(prior);
- const liveTime=actual?(priorEstimate?'Prior estimate':''):mode;
+ const liveTime=csv?'CSV post':actual?(priorEstimate?'Prior estimate':''):mode;
  const fields={compareDay:firstLabel,compareCount:currText,comparePrior:secondLabel,compareCountPrev:prevText,
    compareLabel:caption,compareValue:value,compareNote:note,compareType:liveTime};
  for(const [key,v] of Object.entries(fields))if($(key).textContent!==v)$(key).textContent=v;
@@ -1121,7 +1160,7 @@ function inspectPoint(e){
  if(!coord)return;
  const {left,right}=coord;
  const time=Math.max(0,Math.min(86400,(e.clientX-plot.getBoundingClientRect().left-left)/(right-left)*86400));
- const close=observations().map(p=>p[0]).reduce((near,v)=>Math.abs(time-v)<Math.abs(time-near)?v:near);
+ const close=displayedHistory(observations()).map(p=>p[0]).reduce((near,v)=>Math.abs(time-v)<Math.abs(time-near)?v:near);
  const nearReport=Math.abs(time-close)<=Math.min(1080,8*86400/(right-left));
  showTip(nearReport?close:Math.round(time/3600)*3600);
 }
@@ -1138,7 +1177,7 @@ document.addEventListener('pointerdown',e=>{
 for(const [id,back] of [['prevReading',true],['nextReading',false]]){
  $(id).onclick=()=>{
    if(!anchor||!coord)return;
-   const points=measuredPoints(selectedDay),from=hover??anchor.t;
+   const points=chartHistory(),from=hover??anchor.t;
    const next=back?points.findLast(([time])=>time<from):points.find(([time])=>time>from);
    if(!next)return;
    showTip(next[0]);
@@ -1153,7 +1192,7 @@ plot.addEventListener('keydown',e=>{
  if(e.key==='Escape'){hideTip();return}
  if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
  e.preventDefault();
- const points=Array.from(new Set([...observations().map(p=>p[0]),...Array.from({length:25},(_,i)=>i*3600)])).sort((a,b)=>a-b);
+ const points=Array.from(new Set([...displayedHistory(observations()).map(p=>p[0]),...Array.from({length:25},(_,i)=>i*3600)])).sort((a,b)=>a-b);
  const from=hover??(reported?anchor.t:now());
  const inc=e.key==='ArrowRight'||e.key==='ArrowUp';
  showTip(e.key==='Home'?0:e.key==='End'?86400:inc?(points.find(v=>v>from)??86400):(points.reverse().find(v=>v<from)??0));
@@ -2312,6 +2351,13 @@ function sessionRows(d=selectedDay){
      map.set(sessionHour,{sessionHour,sessions,fromCsv:true});
    }
  }
+ // The session at midnight belongs to the preceding day. Saved session
+ // counts below take precedence, independently of the cumulative reading.
+ if(csvAvailable())for(const [date,minute,,sessions,previous,yesterday,lastWeek] of csvPosts){
+   if(date-Number(minute<60)!==d||through<day+(date-18)*86400000+minute*60000)continue;
+   const sessionHour=(Math.floor(minute/60)+23)%24;
+   map.set(sessionHour,{sessionHour,sessions,previous,yesterday,lastWeek,fromCsv:true});
+ }
  if(d===18)for(const row of builtInSessions)map.set(row.sessionHour,row);
  for(const r of allReports){
    if(!Number.isSafeInteger(r.sessions)||!Number.isSafeInteger(r.sessionHour))continue;
@@ -2364,7 +2410,7 @@ function inspectSession(h,remember=true){
  sessionBars.setAttribute('aria-valuetext',intervalLabel(h)+' IST, '+count+', '+state);
  const refs=[['Previous hour',r?.previous],['Yesterday',r?.yesterday],['Last week',r?.lastWeek]];
  $('sCompare').innerHTML=refs.map(([name,ref])=>'<span><small>'+name+'</small><b class="'+(ref?tone(r.sessions-ref):'')+'">'+(ref?delta(100*(r.sessions/ref-1)):'—')+'</b></span>').join('');
- writeText('sessionInfo',note?'The following hour’s report quotes this amount for its previous hour. No direct reading is available. This reference is excluded from exports and coverage.':!r?(h>=sessionThrough?'This hour has not finished.':'No direct count for this hour. A missing reading is not a zero.'):r.fromCsv?'This CSV supplied a count only. No comparison values were provided.':'Changes use the comparison counts supplied with this report. Earlier saved counts can differ.');
+ writeText('sessionInfo',note?'The following hour’s report quotes this amount for its previous hour. No direct reading is available. This reference is excluded from exports and coverage.':!r?(h>=sessionThrough?'This hour has not finished.':'No direct count for this hour. A missing reading is not a zero.'):r.fromCsv&&r.previous==null?'This CSV supplied a count only. No comparison values were provided.':'Changes use the comparison counts supplied with this report. Earlier saved counts can differ.');
 }
 function pointSession(e){
  const bounds=sessionBars.getBoundingClientRect();
@@ -2761,7 +2807,7 @@ if(!tickerAsleep()){sync();planPoll(Date.now())}
      if(t<lastT||(t===lastT&&rows.length>1)||!Number.isFinite(n))return;
      const stamp=String(Math.floor(t/3600)).padStart(2,'0')+':'+String(Math.floor(t/60)%60).padStart(2,'0');
      const r=extra.find(x=>x.t===t);
-     rows.push([iso,stamp,type,n,(t-lastT)/60,n-lastN,type.includes('orecast')?'Model':sourceName(r),r?.fixed?'':r?.mtd??'',r?.reportedMtd??(r?.fixed?r.mtd:'')].join(','));
+     rows.push([iso,stamp,postedAt(t)?'CSV post':type,n,(t-lastT)/60,n-lastN,postedAt(t)?'Hourly CSV':type.includes('orecast')?'Model':sourceName(r),r?.fixed?'':r?.mtd??'',r?.reportedMtd??(r?.fixed?r.mtd:'')].join(','));
      lastT=t;lastN=n;
    };
    for(const row of reports)add(row,final&&row[0]===reported?.t?(reported.source==='balance'?'Calculated from MTD':'Final'):'Reported');
@@ -3146,6 +3192,7 @@ function createCompactWidget(hostDocument=document){
    }
    // Group by the timestamp of the cumulative snapshot, never by its session hour.
    for(let d=Math.max(19,cut-1);d<=cut;d++){
+     for(const [t] of csvHistory(d))hours.add(d*24+Math.floor(t/3600));
      const absent=[];
      for(let h=0;h<24;h++)if((cut-d)*86400+seconds>=3600*h+900&&!hours.has(d*24+h))absent.push(h);
      if(absent.length){
@@ -3200,7 +3247,7 @@ function createCompactWidget(hostDocument=document){
    const count=saved?fmt(saved.count):'—';
    const mtd=!saved?'—':total===null?'At least '+fmt(floorThrough(date)):fmt(total);
    const coverage=connected?[missing.length?'Missing closes · '+dates(missing):'',inferred.length?'Inferred closes · '+dates(inferred):''].filter(Boolean).join('. ')||'All previous closes confirmed since 18 Dec.':'Coverage unverified until sync resumes.';
-   const hourText=!connected?'':gaps.length?'No saved snapshot for '+gaps.join(' / ')+' IST. Hours are checked after 15 minutes.':'No missing snapshots in the hours checked. Coverage includes today and yesterday from 19 Dec, allowing 15 minutes each hour.';
+   const hourText=!connected?'':(csvHistory(cut).length||csvHistory(cut-1).length?'Coverage includes CSV posts. ':'')+(gaps.length?'No snapshot for '+gaps.join(' / ')+' IST. Hours are checked after 15 minutes.':'No missing snapshots in the hours checked. Coverage includes today and yesterday from 19 Dec, allowing 15 minutes each hour.');
    const revision=Math.max(version,cacheFloor);
    return {connected,saved,mode,heading,advice,action,target,kind,tone,count,last,mtd,date,basis,coverage,hourText,revision,gaps,missing,inferred};
  }
