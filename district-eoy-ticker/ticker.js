@@ -1943,7 +1943,7 @@ function monthRecord(d){
  const target=r?targetOf(r):plannedCount(d);
  const state=r?.complete?(r.source==='balance'?'Inferred from MTD':d<=17?'Rounded actual':'Actual'):d<selectedDay?'Estimated':'Forecast';
  const label=state+(r?.reconciled?' from later MTD':'')+(r?.partial?' · '+lakhs(r.actual)+' reported':'');
- return {title:week[d%7]+' '+shortDate(d),label,state,figure:number===null?'—':lakhs(number),plan:lakhs(target),gap:number===null||!target?null:100*(number/target-1),value:number};
+ return {title:week[d%7]+' '+shortDate(d),label,state,figure:number===null?'—':lakhs(number),plan:lakhs(target),gap:number===null||!target?null:100*(number-target)/target,value:number};
 }
 function calendarPreview(){return showingAdjusted()&&previewPlan&&book.previewAllowed}
 function syncCalendar(){
@@ -1974,17 +1974,34 @@ function exactGap(r){
  const target=targetOf(r),diff=r.forecast-target;
  return !target?'Goal covered':diff===0?'On goal':fmt(Math.abs(diff))+(diff>0?' ahead':' behind');
 }
+// Keep percentages tied to the full daily figure and the selected goal.
+function calendarPercent(gap,compact=false){
+ if(!Number.isFinite(gap))return '';
+ if(gap===0)return '0%';
+ const n=Math.abs(gap),sign=gap>0?'+':'−';
+ if(n<.05)return compact||n<.005?'≈0%':sign+n.toFixed(2)+'%';
+ return sign+(compact&&n>=10?Math.round(n):n.toFixed(1))+'%';
+}
+function calendarGap(gap){
+ const pct=calendarPercent(gap);
+ return pct?' ('+pct+')':'';
+}
 function paintDay(d){
  const cell=monthCells[d],r=book?.rows[d];if(!cell||!r)return;
- const {title,label,figure,plan,value}=monthRecord(d),projected=!r.complete||r.source==='balance';
+ const {title,label,figure,plan,value,gap}=monthRecord(d),projected=!r.complete||r.source==='balance';
  const changed=showingAdjusted()&&r.adjusted!==r.original;
  const basis=(calendarPreview()?'Preview · ':'')+(changed?adjustmentLabel(r.adjusted-r.original)+' goal '+fmt(r.adjusted)+' · Original '+fmt(r.original):'Goal '+fmt(r.original));
- cell.setAttribute('aria-label',[title,label,fmt(value),basis,exactGap(r)].join(' · '));
+ const pct=calendarPercent(gap),short=calendarPercent(gap,true);
+ cell.setAttribute('aria-label',[title,label,fmt(value),basis,exactGap(r)+calendarGap(gap)].join(' · '));
  cell.className='day'+(projected?' projection':'')+(changed?' changedGoal':'')+(d===book.cut?' todayCell':'');
  cell.style.setProperty('--heat',projected?'0%':(100*Math.min(.32,Math.max(.045,(value/1e5-14)/44))).toFixed(1)+'%');
  const metric=s=>s.replace(/L$/,'<span class="calUnit">L</span>');
  const tag=projected?(r.source==='balance'?'<em>MTD est.</em>':'<em>Est.</em>'):'';
- cell.innerHTML='<span class="dnum">'+(d===32?'1 Jan':d>31?d-31:d)+'</span>'+tag+'<strong>'+metric(figure)+'</strong><small><span class="calGoalName">Goal </span>'+metric(plan)+'</small>';
+ const percent=pct===short?pct:'<span class="calLong">'+pct+'</span><span class="calShort">'+short+'</span>';
+ const badge=pct?'<span class="calPct'+(gap?' '+tone(gap):'')+'">'+percent+'</span>':'';
+ const reading='<span class="calReading"><strong>'+metric(figure)+'</strong>'+badge+'</span>';
+ const goalLine=!targetOf(r)?'Covered':'<span class="calGoalName">Goal </span>'+metric(plan);
+ cell.innerHTML='<span class="dnum">'+(d===32?'1 Jan':d>31?d-31:d)+'</span>'+tag+reading+'<small>'+goalLine+'</small>';
 }
 function dayDetails(d){
  if(!book)return;
@@ -1995,10 +2012,10 @@ function dayDetails(d){
  const exact=Math.abs(change)<1000&&change!==0;
  const size=n=>exact?fmt(n):lakhs(n);
  const label=calendarPreview()?'Preview goal':changed?'Adjusted goal':'Goal';
- $('calSummary').innerHTML='<strong>'+title+'</strong><span>'+name+' <b>'+size(r.forecast)+'</b></span><span>'+label+' <b>'+(goal?size(goal):'Covered')+'</b></span><b class="'+tone(change)+'">'+(projected&&goal?'Est. ':'')+diff+'</b>';
+ const pct=calendarGap(gap);
+ $('calSummary').innerHTML='<strong>'+title+'</strong><span>'+name+' <b>'+size(r.forecast)+'</b></span><span>'+label+' <b>'+(goal?size(goal):'Covered')+'</b></span><b class="'+(gap?tone(gap):'')+'">'+(projected&&goal?'Est. ':'')+diff+pct+'</b>';
  const reported=r.partial?'<span>Reported <b>'+fmt(r.actual)+'</b></span>':'';
  const original=changed?'<span>Original goal <b>'+fmt(r.original)+'</b></span>':'';
- const pct=gap!==null&&Math.abs(gap)>=.05?' ('+delta(gap)+')':'';
  const kind=r.reconciled?'Estimate from MTD':state;
  $('monthDetailText').innerHTML=reported+'<span>'+kind+' <b>'+fmt(r.forecast)+'</b></span>'+original+'<span>'+label+' <b>'+fmt(goal)+'</b></span><span>'+(projected?'Estimated gap':'Gap')+' <b>'+exactGap(r)+pct+'</b></span>';
  const open=$('openDay');open.textContent='View '+shortDate(d);open.hidden=d<18||d>Math.min(calendarToday(),41);
@@ -3366,12 +3383,12 @@ function explainNumber(node){
  if(key==='adjusted')return ['Adjusted goals',previewPlan&&book?.previewAllowed?'Preview only. The estimated close is included here until the preview ends.':'Only confirmed month totals change the balance. Partial days and inferred closes cannot reduce the goals.','A surplus lowers the remaining goals. A shortfall raises them. Each open date takes a share proportional to its original goal.'];
  if(key==='weekly'||key==='week')return ['Monday to Sunday','Reported adds daily counts, including partial days. Each week is limited to campaign dates. Goal adds the daily goals for those same dates.','Finish includes estimates for unconfirmed days. Its difference from the goal is marked ahead or behind.'];
  if(key==='date'&&book){
-   const r=book.rows[+node.dataset.day],{title,label}=monthRecord(r.day);
+   const r=book.rows[+node.dataset.day],{title,label,gap}=monthRecord(r.day);
    const changed=showingAdjusted()&&r.adjusted!==r.original;
    const source=(calendarPreview()?'Preview · ':'')+(changed?'Original '+fmt(r.original)+' → '+fmt(r.adjusted)+' after sharing the remaining '+(book.across?'campaign':'monthly')+' goal in proportion to the plan.':r.day>31?'January goals are working estimates.':'Original daily goal.');
-   return [title,label+' '+fmt(r.forecast)+' against '+fmt(targetOf(r))+' · '+exactGap(r)+'.',source];
+   return [title,label+' '+fmt(r.forecast)+' against '+fmt(targetOf(r))+' · '+exactGap(r)+calendarGap(gap)+'.',source];
  }
- if(key==='calendar'||key==='date')return ['Daily app opens','The bold number shows how many people opened the app that day. On striped days it’s an estimate. The smaller number is the goal.','Adjusted spreads the remaining goal over open dates using confirmed totals. Select a day to see the gap.'];
+ if(key==='calendar'||key==='date')return ['Daily app opens','Bold numbers are daily opens. Striped days show estimated closes. The percentage is the difference from the selected daily goal, divided by that goal.','A plus means above goal. A minus means below. Select a date for its goal and exact gap.'];
 }
 // Keep help outside the number being read. Use the dialog layer for draft previews.
 ;(()=>{
