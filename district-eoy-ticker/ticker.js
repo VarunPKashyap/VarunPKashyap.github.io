@@ -3711,11 +3711,13 @@ function explainNumber(node){
    const custom=threshold?Math.round(Number(threshold[1])*({cr:1e7,l:1e5,mn:1e6,million:1e6})[threshold[2]]):null;
    if(threshold&&(!Number.isSafeInteger(custom)||custom<=0))return {label:'clarify'};
    const deadline=/\b(by|until|till|through|as of|as on|to date)\b/.test(q);
-   const scope=/\b(campaign|eoy|8 (?:cr|crore)|9\.9(?:0)? cr|checkpoint|working plan)\b/.test(rest)||deadline&&dates[0]===41&&when===null?'campaign':
-     deadline&&dates[0]===31&&when===null?'dec':
-     /\b(month to date|month so far)\b/.test(q)?'month':
-     /\b(week|weeks|weekly|wtd|wow)\b/.test(rest)?'week':/\b(jan|january)\b/.test(rest)?'jan':
-     /\b(dec|december|7\.25 (?:cr|crore))\b/.test(rest)?'dec':/\b(month|monthly|mtd|month end)\b/.test(rest)?'month':null;
+   // An explicit reporting period takes priority over a milestone date.
+   const scope=/\b(wtd|week to date)\b/.test(q)?'week':
+     /\b(campaign|eoy|8 (?:cr|crore)|9\.9(?:0)? cr|checkpoint|working plan)\b/.test(rest)?'campaign':
+     /\b(week|weeks|weekly|wow)\b/.test(rest)?'week':
+     /\b(jan|january)\b/.test(rest)?'jan':/\b(dec|december|7\.25 (?:cr|crore))\b/.test(rest)?'dec':
+     /\b(month|monthly|mtd|month end)\b/.test(rest)?'month':
+     deadline&&dates[0]===41&&when===null?'campaign':deadline&&dates[0]===31&&when===null?'dec':null;
    const vs=/\b(vs|versus|compare|compared|better than|same time|beat\w*|growth|over week|on week|over day|wow|dod)\b/.test(q)&&!/\b(target|plan|goal|forecast)\b/.test(q);
    if(/\bsame (?:day|time|hour) last week\b/.test(q)||/\btoday\b.*(?:vs|compared to) last week/.test(q)){
      const a=when??Math.min(today,41);
@@ -3748,7 +3750,9 @@ function explainNumber(node){
    if(label==='unknown'&&custom)label='forecast';
    const implicit=!scope&&when===null&&!dates.length;
    const carry=prev&&implicit&&!custom&&/^(and|what about|how about|why|how much more|what about the|what if|what is the (gap|target|goal|forecast)|how many more|how much per day|how many per day|and the|what the (target|goal|forecast)|how much do we need|how many do we need)\b/.test(q);
-   const period=scope||(carry?prev.scope:null);
+   // A date-only follow-up keeps the preceding metric, including WTD and MTD.
+   const repeatPeriod=follow&&['day','status'].includes(label);
+   const period=scope||(carry||repeatPeriod?prev.scope:null);
    const d=dates[0]??when??(carry?prev.d:Math.min(today,41));
    if(d<1||d>41)return {label:'range'};
    const weekMove=/\b(last|previous) week\b/.test(q)?-1:/\bnext week\b/.test(q)?1:0;
@@ -3785,6 +3789,25 @@ function explainNumber(node){
    const r=d<=cut?latestFor(d):null,row=rows[d],date=shortDate(d);
    const currentMonth=cut>31?'jan':'dec';
    if(scope==='month')scope=d>31?'jan':'dec';
+   // For a historical as-of question the latest book can include later days.
+   // Use the same close-only boundaries as the dashboard's original-plan scores.
+   if(scope&&d<today&&!weekMove&&!/\bweek (?:of|starting|beginning)\b/.test(q)&&
+      (label==='day'||label==='status')&&(dates.length||/\byesterday\b/.test(q))){
+     const week=scope==='week',camp=scope==='campaign';
+     const name=week?'WTD':camp?'Campaign':'MTD';
+     if(!verifiedDay(r)){
+       const partial=r&&!inferredClose(r)&&r.t<86400&&Number.isFinite(sourcedMtd(r));
+       return [name+' through '+date+' · close unconfirmed.',
+         partial&&!week&&!camp?'Partial MTD · '+amount(sourcedMtd(r))+' at '+timeLabel(r.t)+' IST.':'No confirmed total for that cutoff.'];
+     }
+     const scores=closeScores({...r,d});
+     const [,range,value,plan]=scores.rows[week?1:camp?3:2];
+     if(value==null)return [name+' through '+date+' · pending.',camp?'I need a confirmed 31 Dec close.':'The week is missing confirmed totals.'];
+     const approx=week&&scores.approximate;
+     return [name+' · '+range+' · '+(approx?'≈ ':'')+amount(value),
+       (approx?'Estimated ':'')+gap(value,plan)+' vs the original plan through '+date+'.',
+       approx?'Includes rounded daily history.':''];
+   }
    if(label==='reason'){
      const n=finished(row)?row.actual:d===cut?close:null;
      return [n==null?'I don’t have a comparable close for '+date+'.':date+' · '+(finished(row)?'closed ':'estimated to finish ')+gap(n,row.original)+'.','The reports show how many people opened the app. They can’t tell us what caused that result.'];
