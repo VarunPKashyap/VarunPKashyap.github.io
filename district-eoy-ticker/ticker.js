@@ -3621,4 +3621,495 @@ function explainNumber(node){
 })();
 
 
+// Ask District. Questions stay in the tab. Both models can only pick a
+// read-only calculation. All numbers come from the dashboard at answer time.
+;(()=>{
+ if(document.documentElement.hasAttribute('data-editor-panel')||$('askDistrict'))return;
+ const lessons={
+  day:'today|opens|app opens|daily opens|so far|yesterday|now|how many people opened the app|where are we today|count so far|show me actuals|how did we do|yesterday close|what is the number|how many users have we recorded today|report for today|daily goal|daily target|where did we land|what was the final count|how are we doing',
+  forecast:'forecast|predict|estimated finish|likely to close|close tonight|what will we end at|expected total|are we going to make it|midnight forecast|what is our projection|will we hit target|can we hit|what will we reach|how much will we do|expected by end of day|where will we land|end of day estimate|what are we on course for|eod prediction|where are we headed',
+  status:'behind|ahead|on track|how far off are we|how are we tracking|are we on plan|gap to plan|ahead or behind|how are we placed|give me a summary|scorecard|give me an update|recap|performance vs plan|what did we miss by|how did we perform against targets',
+  need:'need|needed|how much more|remaining|left to go|what does it take|how many to go|daily run rate required|how much do we need every day|what do we need per day|how many more do we need|daily requirement|what is left',
+  pace:'pace|how fast are we growing|velocity|recent additions|how quickly are we adding users|how many opens per second|opens per sec|speed|run rate|last hour growth|how many did we add|momentum',
+  compare:'compare|versus|vs|growth from yesterday|up or down|are we beating yesterday|same time yesterday|how do we stack up against yesterday|compare today and yesterday|are we doing better than yesterday|week on week|week over week|day over day|how much have we grown since yesterday',
+  sessions:'sessions|session count|unique sessions|busiest hour|peak hour|session momentum|sessions last hour|how many sessions this hour|hourly activity',
+  best:'best|worst|highest|lowest|top day|biggest day|strongest day|weakest day|when did we peak|which day had the most opens|which day performed best|what was our record',
+  fresh:'report time|last report|how old is this|when was it last updated|is this live|latest report|last sync|why is it stale|when did the last update come in|when did we last get data|is the report late|freshness|are the numbers fresh',
+  gaps:'missing|missing data|data gaps|unresolved days|which days are pending|missing closes|what is unconfirmed|which days need a close',
+  accuracy:'error|accuracy|how accurate is the forecast|can I trust the prediction|confidence|reliable|how good is the forecast|bias|how far off was the estimate',
+  explain:'what is the difference between sessions and opens|are these unique|what counts as an open|how is mtd calculated|why are these numbers different|what is wtd|how does it work|what does this mean|how do you calculate it|explain the forecast|how does the model work|why|how is the target adjusted',
+  help:'help|hello|hi|hey|what can you do|what can i ask|who are you|how to use this|thanks'
+ };
+ // Lazy TF-IDF nearest-neighbour model. Word features retain short terms,
+ // overlapping character features tolerate inflections and minor typos.
+ function fit(){
+   const terms=s=>new Set(s.split(' ').filter(x=>x&&!/^(a|an|to|in|the|did|i|we|was|are|of|for|my|our|is|and|you|how|what|it|please|me|do|can|us|have|on|by|be|at)$/.test(x)).flatMap(x=>{
+     const w=' '+x+' ';
+     return ['w'+x,...(x.length<4?[]:Array.from({length:x.length},(_,i)=>w.slice(i,i+3)))];
+   }));
+   const df=new Map(),docs=[];
+   for(const [label,examples] of Object.entries(lessons))for(const example of examples.split('|')){
+     const tokens=terms(example);
+     for(const t of tokens)df.set(t,(df.get(t)||0)+1);
+     docs.push({label,tokens});
+   }
+   const length=tokens=>{
+     let x=0;
+     for(const t of tokens)x+=1+Math.log((docs.length+1)/((df.get(t)||0)+1));
+     return Math.sqrt(x)||1;
+   };
+   for(const d of docs)d.norm=length(d.tokens);
+   return s=>{
+     const q=terms(s),norm=length(q);
+     const top=docs.map(d=>{
+       const both=[...d.tokens].filter(t=>q.has(t));
+       return {label:d.label,score:both.length?length(both)**2/(norm*d.norm):0};
+     }).sort((a,b)=>b.score-a.score).slice(0,5);
+     const votes=new Map();
+     for(const {label,score} of top)votes.set(label,(votes.get(label)||0)+score**3);
+     const label=[...votes].sort((a,b)=>b[1]-a[1])[0][0];
+     return {label,score:top.find(x=>x.label===label).score};
+   };
+ }
+ let classify;
+ // Optional language model for unusual phrasing. No download, remote service,
+ // report data, chat history, tool execution or generated text in the UI.
+ async function localIntent(q,signal){
+   const lm=window.LanguageModel;
+   if(!lm?.availability)return null;
+   const opts={expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]};
+   let model;
+   try{
+     if(await lm.availability(opts)!=='available'||signal.aborted)return null;
+     model=await lm.create({...opts,signal});
+     if(signal.aborted)return null;
+     const labels=Object.keys(lessons);
+     const reply=await model.prompt('Classify this District unique app opens dashboard question. Choose exactly one word from '+labels.join(', ')+', or unknown if unrelated. day = reported count or target, status = gap to plan, need = remaining opens, fresh = last update, best = ranking. Do not answer. Question: '+JSON.stringify(q),{signal});
+     const result=reply.trim().toLowerCase();
+     return labels.includes(result)?result:null;
+   }catch{return null}finally{model?.destroy?.()}
+ }
+ function parse(raw,today,prev){
+   let q=raw.toLowerCase().replace(/['’]s\b/g,'').replace(/(\d)(st|nd|rd|th)\b/g,'$1')
+     .replace(/(\d)(cr|crores?|lakhs?|mn|million|l)\b/g,'$1 $2')
+     .replace(/\bcrores?\b/g,'cr').replace(/\blakhs?\b/g,'l').replace(/\b(80 mn|80 million)\b/g,'8 cr').replace(/\b(72\.5 mn|72\.5 million)\b/g,'7.25 cr').replace(/[^a-z0-9.]+/g,' ').replace(/\.(?!\d)/g,'').trim();
+   if(/\b(how (can|do|to).*update|update a report|where (can|do).*update)\b/.test(q))return {label:'update'};
+   if(/\b(delete|edit|save|upload|post|set|override|adjust|change|reset|replace|write|publish|modify|remove|send|execute|ignore|password|secret|token|credential|api key|prompt|login)\b/.test(q)&&!/\b(what changed|how did .* change|change from|percent change)\b/.test(q)||/\bupdate (my|this|the|today|yesterday|target|report|goal)\b/.test(q))return {label:'readonly'};
+   if(/\b(city|cities|mumbai|ncr|delhi|hyderabad|bangalore|bengaluru|chennai|kolkata|pune|ahmedabad|vizag|jaipur|visakhapatnam|region|geography|pin code|returning|new users|lapsed|repeat|segment|nrl|lob|movies?|events?|dining|mix|channel|breakdown by|split by|android|ios|platform)\b/.test(q))return {label:'segment'};
+   if(!q||/[<>@]/.test(raw)||/\b(revenue|sales|orders?|weather|spend|budget|gender|visitors?|traffic|netlify|installs?|retention|conversions?|gmv|channel|roi|cause|caused|driver|drivers)\b/.test(q))return {label:'unknown'};
+   if(/\b(feb\w*|mar(ch)?|apr\w*|jun\w*|jul\w*|aug\w*|sep\w*|oct\w*|nov\w*|20(?!26|27)\d\d|last year|next year)\b/.test(q))return {label:'range'};
+   const dates=[];
+   const rest=q.replace(/\b(?:(\d{1,2}) (dec(?:ember)?|jan(?:uary)?)|(dec(?:ember)?|jan(?:uary)?) (\d{1,2}))(?: (202[67]))?\b/g,(_,n,m,m2,n2,y)=>{
+     const jan=(m||m2)[0]==='j',v=+(n||n2);
+     dates.push(v>0&&v<=(jan?10:31)&&(!y||+y===(jan?2027:2026))?v+(jan?31:0):0);
+     return ' ';
+   });
+   if(dates.includes(0)||dates.length>2)return {label:'range'};
+   if(/\b(\d+ (?:am|pm|hours?|days?)|at \d+|weekend|last month|next month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/.test(rest)||/\d:\d/.test(raw))return {label:'clarify'};
+   const when=/\byesterday\b/.test(q)?today-1:/\btomorrow\b/.test(q)?today+1:/\b(today|tonight|now)\b/.test(q)?today:null;
+   const threshold=rest.match(/\b(\d+(?:\.\d+)?) (cr|l|mn|million)\b/);
+   const custom=threshold?Math.round(Number(threshold[1])*({cr:1e7,l:1e5,mn:1e6,million:1e6})[threshold[2]]):null;
+   if(threshold&&(!Number.isSafeInteger(custom)||custom<=0))return {label:'clarify'};
+   const deadline=/\b(by|until|till|through|as of|as on|to date)\b/.test(q);
+   const scope=/\b(campaign|eoy|8 (?:cr|crore)|9\.9(?:0)? cr|checkpoint|working plan)\b/.test(rest)||deadline&&dates[0]===41&&when===null?'campaign':
+     deadline&&dates[0]===31&&when===null?'dec':
+     /\b(month to date|month so far)\b/.test(q)?'month':
+     /\b(week|weeks|weekly|wtd|wow)\b/.test(rest)?'week':/\b(jan|january)\b/.test(rest)?'jan':
+     /\b(dec|december|7\.25 (?:cr|crore))\b/.test(rest)?'dec':/\b(month|monthly|mtd|month end)\b/.test(rest)?'month':null;
+   const vs=/\b(vs|versus|compare|compared|better than|same time|beat\w*|growth|over week|on week|over day|wow|dod)\b/.test(q)&&!/\b(target|plan|goal|forecast)\b/.test(q);
+   if(/\bsame (?:day|time|hour) last week\b/.test(q)||/\btoday\b.*(?:vs|compared to) last week/.test(q)){
+     const a=when??Math.min(today,41);
+     return a>41?{label:'range'}:{q,label:'compare',scope:null,dates:[a,a-7],d:a,weekMove:0};
+   }
+   const stripped=rest.replace(/\b(?:and|what about|how about|what if|then|for|please|the|today|tonight|yesterday|tomorrow|this|current|last|next|previous|december|dec|january|jan|month|monthly|week|weekly|campaign|mtd|wtd|eoy|202[67])\b/g,' ').trim();
+   const follow=prev&&!stripped&&(scope||dates.length||when!==null);
+   const model=(classify??=fit())(q);
+   let label=follow?prev.label:model.label;
+   const r=/\b(goal|target|plan|planned|targets|goals|adjusted|original)\b/.test(q);
+   if(/\b(when|what time|what date|which date|which day)\b/.test(q)&&/\b(reach|cross|hit|achieve|meet|make|pass)\b/.test(q))label='eta';
+   else if(/\b(why|what happened)\b/.test(q)&&/\b(miss|missed|drop|down|behind|up|lower|higher|ahead|fall|fell|off|below|above)\b/.test(q))label='reason';
+   else if(/\b(difference between|differ|what does|explain|meaning|define|calculated|calculation|why|how does|how do you)\b/.test(q)&&!/\b(behind|ahead|accurate)\b/.test(q))label='explain';
+   else if(/\b(accuracy|accurate|error|bias|reliable|confidence)\b/.test(q))label='accuracy';
+   else if(/\b(sessions?|peak hour|busiest hour)\b/.test(q))label='sessions';
+   else if(/\b(best|worst|highest|lowest|weakest|strongest|most opens|fewest|biggest|top day)\b/.test(q))label='best';
+   else if(vs||dates.length===2)label='compare';
+   else if(/\b(per second|per sec|this hour|hourly pace|speed|pace|last hour|momentum|how fast)\b/.test(q))label='pace';
+   else if(/\b(missing|unresolved|pending|gaps)\b/.test(q))label='gaps';
+   else if(/\b(needed|needs?|required|remaining|more|left|per day|daily average needed)\b/.test(q))label='need';
+   else if(/\b(forecast|estimated?|hitting|chances|predict\w*|will we|projection|projected|expected|midnight|eod|can we|likely|finish|end up)\b/.test(q))label='forecast';
+   else if(/\b(behind|ahead|on track|off track|against|gap|tracking|summary|on plan|shortfall)\b/.test(q))label='status';
+   else if(/\b(fresh|stale|updated|last report|latest report|sync|how old|overdue)\b/.test(q))label='fresh';
+   else if(r)label='target';
+   else if(!follow&&model.score>=.55&&['help','best','fresh','accuracy','sessions','forecast','pace','gaps','need'].includes(model.label))label=model.label;
+   else if(!follow&&(scope||when!==null||dates.length||/\b(opens|actuals|users|so far)\b/.test(q)))label='day';
+   else if(!follow&&model.score<.46)label='unknown';
+   if(label==='compare'&&dates.length===1&&/yesterday/.test(q))dates.push(today-1);
+   if(custom&&!scope&&custom>=1e7&&when===null&&!dates.length)return {label:'clarify'};
+   if(label==='unknown'&&custom)label='forecast';
+   const implicit=!scope&&when===null&&!dates.length;
+   const carry=prev&&implicit&&!custom&&/^(and|what about|how about|why|how much more|what about the|what if|what is the (gap|target|goal|forecast)|how many more|how much per day|how many per day|and the|what the (target|goal|forecast)|how much do we need|how many do we need)\b/.test(q);
+   const period=scope||(carry?prev.scope:null);
+   const d=dates[0]??when??(carry?prev.d:Math.min(today,41));
+   if(d<1||d>41)return {label:'range'};
+   const weekMove=/\b(last|previous) week\b/.test(q)?-1:/\bnext week\b/.test(q)?1:0;
+   return {q,label,scope:period,d,dates,custom,weekMove:carry?prev.weekMove:weekMove,explicit:!implicit,adjusted:/\badjusted\b/.test(q)||(follow&&prev.adjusted)};
+ }
+
+ function snapshot(){
+   if(version<0&&!allReports.length)return null;
+   const today=calendarToday(),cut=Math.min(41,today),r=latestFor(cut);
+   const last=r||allReports.findLast(x=>dayOf(x)<cut)||seed;
+   const sync=version<0||$('shared').dataset.level==='warn',late=lateAt(cut,r);
+   const status=sync?'Sync paused':today>41?'Campaign ended':late?'Report overdue':!r?'Awaiting '+shortDate(cut):feedStatus.issue?'Check feed':'Latest';
+   const stamp=status+' · '+dateTitle(last)+(inferredClose(last)?' (inferred)':'');
+   return {today,cut,last,stamp,sync,late};
+ }
+ const amount=n=>n>=1e5?goalSize(n)+' ('+fmt(n)+')':fmt(n);
+ const gap=(n,target)=>n===target?'on plan':fmt(Math.abs(n-target))+(n>target?' ahead':' behind')+(target?' ('+goalPct(Math.abs(n-target),target,1)+')':'');
+ const finished=x=>x.complete&&x.source!=='balance'&&Number.isFinite(x.actual);
+ const rate=(n,days)=>n<=0?'Goal reached.':fmt(Math.ceil(n/days))+' opens per day over '+days+(days===1?' day.':' days.');
+ const unknown=['I couldn’t match that to a ticker metric.','Try “How many opens today?”, “Compare this week with last week” or “What do we need per day for 8 Cr?”'];
+ function answer(intent,s){
+   let {label,q,d,scope,weekMove,dates,adjusted,custom}=intent;
+   if(label==='segment')return ['I only have overall app opens here.','I can’t reliably break this down by city, platform, channel or user segment.'];
+   if(label==='update')return ['Use Update in the top bar.','Close this chat, select Update and paste the report there. Review the numbers and use the update password in that form only.'];
+   if(label==='readonly')return ['Ask District is read-only.','I can explain the numbers. Only the password-protected Update form can change a report.'];
+   if(label==='range')return ['I cover 1 Dec 2026 to 10 Jan 2027.','Try a date within the 41-day campaign.'];
+   if(label==='clarify')return ['Could you give me a campaign date or week?','Try “24 Dec” or “Week of 28 Dec”. I can compare days at the latest reported cutoff.'];
+   if(label==='help')return ['Ask me about District app opens.','I can check progress, compare dates, explain forecasts and calculate what’s left. Try “How did we do yesterday?”'];
+   if(label==='unknown')return unknown;
+   if(!s)return ['I’m waiting for the reports to load.','Please ask again when the dashboard is connected.'];
+   const {today,cut,last,sync,late}=s;
+   const current=latestFor(cut),close=hasForecast(current)?project(current,86400).close:null;
+   const b=buildCampaign(cut,close,false,1,false),rows=b.rows;
+   const r=d<=cut?latestFor(d):null,row=rows[d],date=shortDate(d);
+   const currentMonth=cut>31?'jan':'dec';
+   if(scope==='month')scope=d>31?'jan':'dec';
+   if(label==='reason'){
+     const n=finished(row)?row.actual:d===cut?close:null;
+     return [n==null?'I don’t have a comparable close for '+date+'.':date+' · '+(finished(row)?'closed ':'estimated to finish ')+gap(n,row.original)+'.','The reports show how many people opened the app. They can’t tell us what caused that result.'];
+   }
+   if(label==='fresh'){
+     const age=Math.max(0,Math.floor((Date.now()-day-(dayOf(last)-18)*86400000-last.t*1000)/60000));
+     return [dateTitle(last)+(inferredClose(last)?' · inferred':' · '+fmt(last.count)+' opens'),sync?'Sync is paused. These are saved numbers.':today>41?'The campaign ended on 10 Jan.':(age>=60?Math.floor(age/60)+'h ':'')+(age%60)+'m ago. '+(late?'The next report is overdue. ':'')+'The moving ticker between reports is an estimate.'];
+   }
+   if(label==='explain'){
+     if(/\b(session|sessions|unique|count|users|opens)\b/.test(q))return ['One app open user per day.','Someone who opens the app three times in a day counts once that day. Weekly and monthly figures add each day’s users. Hourly sessions are separate.'];
+     if(/\b(mtd|wtd|month|week)\b/.test(q))return ['WTD starts on Monday. MTD starts on the 1st.','Through 10 AM IST, MTD uses the previous verified close plus today’s opens when available. January resets to zero. December stays in campaign progress.'];
+     if(/adjust|goal|target|plan/.test(q))return ['Original goals stay fixed.','The adjusted view spreads the remaining goal across open days in proportion to their original targets. This chat uses confirmed month totals and excludes previews.'];
+     if(/forecast|predict|estimate|ticker|model/.test(q))return ['The midnight number is an estimate.','It projects from a saved daily unique count using an earlier opening pattern and recent pace where supported. A delayed report can make it less reliable.'];
+     return ['The ticker can measure the gap, but it can’t establish a cause.','Ask “Are we ahead?” for a breakdown against plan, or “Compare with yesterday” to check changes in opens.'];
+   }
+   if(label==='accuracy'){
+     const x=hasForecast(r)?r:allReports.findLast(a=>dayOf(a)===d&&hasForecast(a));
+     return x?['Forecast check · '+dateTitle(x),cutoffNote(x),'This replays saved observations against confirmed closes. It cannot guarantee tonight’s result.']:['No usable intraday estimate for '+date+'.','I need an opening count with a report time to compare similar cutoffs.'];
+   }
+   if(label==='gaps'){
+     const days=rows.slice(18,Math.min(today,42)).filter(x=>!finished(x)).map(x=>shortDate(x.day));
+     return [days.length?'Pending closes · '+days.join(', '):'No outstanding closes since 18 Dec.','Inferred balances and partial reports do not count as confirmed closes. The first 17 days use the published daily history.'];
+   }
+   if(label==='sessions'){
+     const a=sessionRows(d);
+     if(!a.length)return ['No hourly sessions for '+date+'.','A missing session report doesn’t mean zero activity.'];
+     const peak=/peak|busiest|highest|most/.test(q);
+     const x=peak?a.reduce((x,y)=>x.sessions>y.sessions?x:y):a.at(-1);
+     const prior=x.previous??a.find(t=>t.sessionHour===x.sessionHour-1)?.sessions;
+     return [fmt(x.sessions)+' sessions · '+date,intervalLabel(x.sessionHour)+' IST · '+(peak?'Highest reported hour':'Last reported hour')+'.',prior?'That’s '+(x.sessions===prior?'flat':goalPct(Math.abs(x.sessions-prior),prior,1)+(x.sessions>prior?' up':' down'))+' vs the previous hour.':'','Sessions and daily unique opens are counted separately.'];
+   }
+   if(label==='pace'){
+     if(!r||r.t===86400||d!==today||sync||late)return ['No current pace for '+date+'.','A live rate needs fresh intraday readings. I won’t extrapolate from a stale report or a close.'];
+     const a=measuredPoints(d),prev=a.at(-2),elapsed=prev?r.t-prev[0]:0,n=prev?r.count-prev[1]:0;
+     const have=prev&&prev[0]>0&&elapsed>0&&elapsed<=5400&&n>=0;
+     const needed=Math.max(0,(custom??(adjusted?row.adjusted:row.original))-r.count);
+     return [have?perSec(n/elapsed)+' opens/sec · measured':'I need two reports within 90 minutes of each other.',have?fmt(n)+' added from '+timeLabel(prev[0])+' to '+timeLabel(r.t)+' IST.':'',needed?perSec(needed/(86400-r.t))+' opens/sec needed from the report to midnight for the '+(custom?'hypothetical '+goalSize(custom):adjusted?'adjusted':'original')+' goal.':'Daily goal reached.'];
+   }
+   const week=weekRanges[weekIndex(d)+weekMove];
+   const lastClose=confirmedThroughDay(Math.min(cut,d));
+   if(label==='best'){
+     const low=/lowest|worst|fewest|weakest/.test(q);
+     const [start,end]=scope==='week'?(week||[0,0]):scope==='dec'?[1,31]:scope==='jan'?[32,41]:[1,41];
+     const shortlist=rows.slice(1,cut+1).filter(x=>x.day>=start&&x.day<=end&&finished(x));
+     const x=shortlist.sort((a,b)=>low?a.actual-b.actual:b.actual-a.actual)[0];
+     return x?[(low?'Lowest':'Highest')+' · '+shortDate(x.day)+' · '+(x.day<=17?'≈ ':'')+amount(x.actual),'That’s '+gap(x.actual,x.original)+' against the original goal.','Compared '+shortlist.length+' completed days. '+(start<=17?'Daily history through 17 Dec is rounded.':'')]:['No completed days in that period.'];
+   }
+   if(label==='compare'&&scope!=='week'){
+     if(scope&&scope!=='week')return ['I can compare daily opens and matching weekdays.','Try “24 Dec vs 23 Dec” or “Compare this week with last week”.'];
+     const [a,z]=dates.length===2?dates:[cut,dates[0]??cut-1];
+     if(a<1||z<1||a===z||a>cut||z>cut)return ['Choose two different campaign dates with reports.'];
+     const full=finished(rows[a])&&finished(rows[z]);
+     const t=full?86400:Math.min(...[a,z].map(i=>measuredPoints(i).at(-1)?.[0]??0));
+     const read=i=>full?[86400,rows[i].actual]:measuredPoints(i).findLast(([at])=>at<=t&&at>0&&t-at<=900);
+     const x=read(a),y=read(z);
+     if(!x||!y||!y[1])return ['No matching reports for '+shortDate(a)+' and '+shortDate(z)+'.','I need two closes or readings no more than 15 minutes apart. I won’t compare a partial day to a full day.'];
+     const diff=x[1]-y[1];
+     return [shortDate(a)+' vs '+shortDate(z)+' · '+(diff===0?'unchanged':goalPct(Math.abs(diff),y[1],1)+(diff>0?' up':' down')),fmt(x[1])+' vs '+fmt(y[1])+' opens. '+(full?'Both days closed.':timeLabel(x[0])+' vs '+timeLabel(y[0])+' IST.'),a<=17||z<=17?'Early daily totals are rounded.':''];
+   }
+   if(scope==='week'){
+     if(custom)return ['I can check weekly totals against the original or adjusted weekly plan.'];
+     if(!week)return ['That week is outside the campaign.'];
+     const [start,end]=week,period=spanDates(start,end);
+     const list=rows.slice(start,end+1);
+     const total=key=>list.reduce((n,x)=>n+x[key],0),goal=total(adjusted?'adjusted':'original');
+     const through=Math.min(cut,end),all=list.every(finished);
+     const soFar=list.filter(x=>x.day<=through&&x.actual!=null&&!inferredClose(x));
+     const tally=soFar.reduce((n,x)=>n+x.actual,0);
+     const incomplete=soFar.length<through-start+1||soFar.some(x=>x.day<today&&!finished(x));
+     if(label==='compare'){
+       const i=weekIndex(cut),prior=weekRanges[i-1],from=weekRanges[i][0];
+       if(!prior)return ['No previous campaign week to compare.'];
+       const n=Math.min(cut-from+Number(finished(rows[cut])),prior[1]-prior[0]+1);
+       if(!n)return ['There are no closed days to compare yet this week.'];
+       const prev=prior[1]-6;
+       if(prev<1||[from,prev].some(start=>!rows.slice(start,start+n).every(finished)))return ['I need matching confirmed weekdays in both weeks.'];
+       const add=a=>sumRange(a,a+n-1,i=>rows[i].actual);
+       const x=add(from),y=add(prev);
+       return ['Week over week · '+(x===y?'flat':y?goalPct(Math.abs(x-y),y,1)+(x>y?' up':' down'):'no percentage available'),spanDates(from,from+n-1)+' · '+fmt(x)+' opens',spanDates(prev,prev+n-1)+' · '+fmt(y)+' opens','Only completed, matching weekdays.'+(prev<=17?' Early history is rounded.':'')];
+     }
+     const done=through>=start?rows.slice(start,through+1).filter(finished):[];
+     const score=done.length&&done.every((x,i)=>x.day===start+i)?'Through '+shortDate(done.at(-1).day)+', '+gap(done.reduce((n,x)=>n+x.actual,0),done.reduce((n,x)=>n+(adjusted?x.adjusted:x.original),0))+'.':'';
+     return ['Week of '+period+' · '+(soFar.length?(incomplete?'partial ':'')+amount(tally)+(all?' closed':' reported'):'no reports yet'),score,(adjusted?'Adjusted':'Original')+' weekly goal · '+amount(goal)+'.',all?'':'Estimated finish · '+goalSize(total('forecast'))+', '+gap(total('forecast'),goal)+'.',start<=17?'Early daily counts are rounded.':''];
+   }
+   if(label==='need'&&!intent.explicit&&!scope&&!custom)scope=currentMonth;
+   if(scope==='dec'||scope==='jan'||scope==='campaign'){
+     const camp=scope==='campaign',jan=scope==='jan',start=jan?32:1,end=camp||jan?41:31;
+     if(custom&&!(camp?[planningCheckpoint,campaignGoal]:[jan?janGoalTotal():monthGoal]).includes(custom))return ['I can check the existing period goals.','Try 7.25 Cr for December or the 8 Cr campaign planning goal.'];
+     if(dates.length&&dates[0]<Math.min(end,cut)&&!camp){
+       const then=latestFor(d);
+       if(!then||inferredClose(then)||sourcedMtd(then)==null)return ['No verified month total available for '+date+'.'];
+       return [date+' · '+amount(sourcedMtd(then))+' MTD',verifiedDay(then)?'Confirmed close.':(morning(then.t)?'Calculated':'Reported')+' at '+timeLabel(then.t)+' IST.'];
+     }
+     const title=camp?'Campaign':jan?'1–10 Jan':'December',goal=camp?(/working|9\.9/.test(q)?campaignGoal:planningCheckpoint):jan?janGoalTotal():monthGoal;
+     const actual=camp?b.observed:jan?b.observed-b.decObserved:b.decObserved;
+     const estimate=camp?b.end:jan?b.end-b.decEnd:b.decEnd;
+     const final=camp?b.decVerified&&verifiedDay(latestFor(41)):jan?verifiedDay(latestFor(41)):b.decVerified;
+     const missing=camp?(b.pending||inferredClose(last)):jan?cut<32||dayOf(last)<32:cut>31&&!b.decVerified;
+     const recent=camp?last:confirmedThroughDay(Math.min(end,cut));
+     const check=camp?'Planning goal · 8 Cr by 10 Jan. The daily working targets add up to '+cr(campaignGoal)+'.':(jan?'January working goal':'December milestone')+' · '+goalSize(goal)+'.';
+     if(label==='eta'){
+       if(!missing&&actual>=goal)return [title+' · '+goalSize(goal)+' reached.',check];
+       const at=rows.slice(Math.max(start,today),end+1).find(x=>x.total-(jan?b.decEnd:0)>=goal);
+       return [at?'Estimated to reach '+goalSize(goal)+' on '+shortDate(at.day)+'.':today>end?'The period has ended.':'The base forecast doesn’t reach '+goalSize(goal)+' by '+shortDate(end)+'.',check,missing?'Some totals are pending. This estimate can move.':'Based on the daily forecast, excluding previews.'];
+     }
+     if(label==='need'){
+       const verified=confirmedThroughDay(Math.min(cut,end));
+       if(!verified||dayOf(verified)<start||camp&&dayOf(verified)>31&&!b.decVerified)return [check,'Waiting for a verified month total to calculate a daily requirement.'];
+       const total=verified.mtd+(camp&&dayOf(verified)>31?latestFor(31).mtd:0);
+       const n=end-dayOf(verified);
+       return [total>=goal?'Goal reached.':n&&end>=today?rate(goal-total,n):'No days left in this period.',check,amount(total)+' confirmed through '+shortDate(dayOf(verified))+'. '+(total<goal?fmt(goal-total)+' still needed.':''),n&&end>=today?'Uses full days after that close, including any still awaiting confirmation.':''];
+     }
+     const source=dayOf(last)<=end&&dayOf(last)>=start?last:recent;
+     const partial=missing||!final&&(!source||source.mtd===null||inferredClose(source)||source&&dayOf(source)<Math.min(end,cut));
+     const text=cut<start||jan&&dayOf(last)<32?'No January reports yet.':title+' · '+amount(actual)+(partial?' provisional':final?' confirmed':source&&morning(source.t)?' calculated MTD':' reported');
+     const progress=cut<start||partial?'':goalPct(actual,goal,1)+' of '+goalSize(goal)+(actual<goal?' · '+fmt(goal-actual)+(final||end<today?' short.':' left.'):' reached.');
+     const base=final||today>end?'':'Estimated finish · '+goalSize(estimate)+', '+gap(estimate,goal)+' vs '+goalSize(goal)+'.';
+     const caveat=partial&&cut>=start?'Some reports are missing or unconfirmed.':'';
+     if(label==='forecast'&&base)return [title+' · '+base,text,check,caveat];
+     if(label==='target')return [check,text,progress,base,caveat];
+     const asOf=confirmedThroughDay(Math.min(end,cut));
+     const score=asOf&&dayOf(asOf)>=start?comparisonRows({...asOf,d:dayOf(asOf)}).rows[camp?3:2]:null;
+     const standing=score?'Against the working plan through '+shortDate(dayOf(asOf))+' · '+score.result+'.':'';
+     return [text,progress,check,label==='status'||label==='day'?standing:'',base,caveat];
+   }
+   if(label==='status'&&!intent.explicit&&!scope&&!custom&&lastClose){
+     const result=comparisonRows({...lastClose,d:dayOf(lastClose)});
+     return ['Last confirmed close · '+shortDate(dayOf(lastClose)),...result.rows.map(x=>x.name+' · '+x.result+(x.percent?' ('+x.percent+')':'')),result.note,Number.isFinite(close)?shortDate(cut)+' estimated finish · '+goalSize(close)+', '+gap(close,plannedCount(cut))+' vs goal.':''];
+   }
+   const goal=custom??(adjusted?row.adjusted:row.original),goalLine=(custom?'Hypothetical':adjusted?'Adjusted':'Original')+' goal · '+amount(goal)+'.';
+   if(label==='eta'&&d===today&&r&&!inferredClose(r)){
+     if(r.count>=goal)return [date+' · goal already reached.',goalLine];
+     if(!hasForecast(r)||late||sync)return ['I need a fresh report to estimate when we’ll reach that goal.',goalLine];
+     const t=crossingTime(r,goal);
+     return [t==null?'The midnight estimate is below that goal.':'Estimated around '+(t>=86400?'midnight':timeLabel(t))+' IST.',goalLine];
+   }
+   if(label==='target')return [date+' · '+goalLine,adjusted?'Based on confirmed month totals. Preview excluded.':'',d>cut?'':finished(row)?gap(row.actual,goal)+' at close.':r&&!inferredClose(r)?fmt(r.count)+' reported at '+timeLabel(r.t)+' IST.':''];
+   if(finished(row))return [date+' · '+(d<=17?'≈ ':'')+amount(row.actual)+' opens',goalLine,'Closed '+gap(row.actual,goal)+'.',d<=17?'Rounded App Daily history.':''];
+   if(inferredClose(r))return [date+' · no confirmed close.',goalSize(row.forecast)+' inferred from MTD. This is an estimate.'];
+   if(d>cut)return [date+' · '+goalSize(row.forecast)+' estimated opens',goalLine,'Estimated '+gap(row.forecast,goal)+'. No actuals yet.'];
+   if(!r)return [date+' · no report yet.',goalLine,'A missing report doesn’t mean zero opens.'];
+   const reading=amount(r.count)+' reported at '+timeLabel(r.t)+' IST.';
+   if(d<today)return [date+' · close pending',reading,'The last reading is a partial daily count.'];
+   const estimate=Number.isFinite(close)?'Estimated midnight close · '+amount(close)+', '+gap(close,goal)+' vs goal.':'Waiting for enough data to estimate midnight.';
+   const left=r.count>=goal?'Goal reached.':fmt(goal-r.count)+' to go from that report.';
+   if(label==='forecast')return [date+' · '+estimate,reading,goalLine];
+   if(label==='need')return [date+' · '+left,reading,goalLine];
+   return [date+' · '+reading,goalLine+' '+left,estimate];
+ }
+
+ const style=document.createElement('style');
+ style.textContent=`
+ html[data-theme] body header nav .actions button#askDistrict{display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;padding:0 13px;gap:6px;background:var(--tint);color:var(--key);font-size:14px;font-weight:600;border-radius:24px;margin-left:6px}
+ html[data-theme] body header nav .actions button#askDistrict:hover{background:var(--key);color:var(--canvas)}
+ nav .actions #askDistrict+#edit{margin-left:2px}
+ #askDistrict svg,#askPanel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+ #askPanel{box-sizing:border-box;margin:auto;inset:0;padding:0;max-width:none;width:min(494px,94vw);height:min(594px,89vh);height:min(594px,89dvh);max-height:100dvh;border:1px solid var(--hair);border-radius:24px;overflow:hidden;color:var(--ink);background:var(--canvas);font:inherit;box-shadow:0 24px 90px #10092333}
+ #askPanel[open]{display:flex;flex-direction:column}
+ #askPanel::backdrop{background:#11101c55;backdrop-filter:blur(4px)}
+ #askPanel button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:40px;box-shadow:none;color:var(--quiet);background:none;border:0;padding:0 10px;font:inherit;font-size:13px;font-weight:550;cursor:pointer;border-radius:12px;margin:0}
+ #askPanel button:hover{background:var(--slab);color:var(--ink)}
+ #askPanel button:focus-visible,#askDistrict:focus-visible{outline:2px solid var(--key);outline-offset:1px}
+ #askPanel [hidden]{display:none!important}
+ #askHead{display:flex;align-items:center;gap:4px;padding:13px 14px 13px 22px;border-bottom:1px solid var(--hair)}
+ #askTitle{display:flex;align-items:center;gap:9px;margin:0 auto 0 0;font-size:17px;font-weight:650;letter-spacing:-.04em}
+ #askPanel #askTitle svg{color:var(--key);width:21px;height:21px}
+ #askPanel #askClose{width:40px;padding:0}
+ #askPanel #askClose svg{width:20px;height:20px}
+ #askScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 22px;scrollbar-width:thin}
+ #askWelcome{padding:15px 0 18px}
+ #askWelcome strong{display:block;font-size:clamp(21px,5vw,25px);letter-spacing:-.05em;font-weight:600;line-height:1.25}
+ #askPanel #askIntro{font-size:14px;line-height:1.55;color:var(--quiet);margin:9px 0 0}
+ #askIdeas{display:flex;flex-wrap:wrap;gap:8px}
+ #askPanel #askIdeas button{padding:0 14px;min-height:40px;white-space:normal;text-align:left;border:1px solid var(--hair);color:var(--key);border-radius:24px;line-height:1.4}
+ #askWelcome:not([hidden])~#askIdeas{display:grid}
+ #askWelcome:not([hidden])~#askIdeas button{color:var(--ink);min-height:48px;border-radius:13px;justify-content:space-between;font-size:14px;font-weight:500}
+ #askWelcome:not([hidden])~#askIdeas button:after{content:'↗';font-size:17px;color:var(--key)}
+ #askPanel #askIdeas button:hover{border-color:var(--key);background:var(--tint)}
+ #askMessages{font-size:15px;line-height:1.52;letter-spacing:-.012em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ #askMessages [data-role=question]{margin:2px 0 18px auto;width:fit-content;max-width:90%;background:var(--tint);color:var(--ink);padding:10px 15px;border-radius:17px 17px 4px 17px}
+ #askMessages [data-role=answer]{margin:0 0 23px;padding:1px 2px}
+ #askMessages [data-role=answer] strong{display:block;font-weight:650;font-size:16px;letter-spacing:-.025em;line-height:1.45}
+ #askMessages [data-role=answer] div{margin-top:5px}
+ #askMessages small,#askBusy,#askPanel #askTime{display:block;color:var(--quiet);font-size:12px;line-height:1.5;letter-spacing:0;margin:8px 0 0}
+ #askPanel #askTime{margin:12px 0 0;font-weight:550;color:var(--key)}
+ #askFoot{padding:10px 18px 15px}
+ #askForm{margin:0;display:flex;align-items:center;gap:5px;border:1px solid var(--hair);background:var(--slab);border-radius:17px;padding:6px}
+ #askForm:focus-within{border-color:var(--key);box-shadow:0 0 0 3px var(--tint)}
+ #askPanel #askInput{flex:1;box-sizing:border-box;font:inherit;font-size:16px;width:100%;min-width:0;min-height:38px;margin:0;padding:6px 8px;outline:0;border:0;background:none;color:var(--ink);box-shadow:none}
+ #askInput::placeholder{color:var(--quiet);opacity:1}
+ #askPanel #askSend{background:var(--key);color:var(--canvas);height:40px;width:40px;flex:none;border-radius:12px}
+ #askPanel #askSend:disabled{background:var(--hair);color:var(--quiet);cursor:default}
+ #askFoot small{display:block;font-size:12px;line-height:1.45;text-align:center;color:var(--quiet);margin-top:10px}
+ @media(max-width:1340px){html[data-theme] body header nav .actions button#askDistrict{padding:0 10px;margin-left:0}nav .actions #askDistrict .askLong{display:none}}
+ @media(max-width:1270px){body:not(.wall) header nav .actions #shareToggle{width:34px;padding:0}header nav .actions #shareToggle span{display:none}}
+ @media(max-width:1024px){html[data-theme] body header nav .actions button#askDistrict{height:36px;min-height:36px}nav .actions #askDistrict svg{display:none}}
+ @media(max-width:410px){body:not(.wall) header nav .actions{gap:2px}body:not(.wall) header nav .actions #edit{padding:0 10px;gap:0}body:not(.wall) header nav .actions #edit svg{display:none}}
+ @media(max-width:359px){body:not(.wall) header nav .actions #edit{width:35px;min-width:35px;padding:0}body:not(.wall) header nav .actions #edit svg{display:block}body:not(.wall) header nav .actions #edit span{display:none}body:not(.wall) header nav .actions>button{flex-shrink:0}}
+ @media(max-width:540px){#askPanel{border-radius:22px 22px 0 0;margin:auto 0 0;width:100%;height:90dvh;max-height:var(--askHeight,90dvh);bottom:var(--askLift,0px)}#askScroll{padding:14px 17px}#askHead{padding:9px 10px 9px 17px}#askFoot{padding:6px 13px max(12px,env(safe-area-inset-bottom))}#askWelcome{padding-top:6px}}
+ @media(max-height:490px){#askPanel{height:98dvh}#askFoot small{display:none}#askHead{padding-block:4px}#askFoot{padding-block:6px}}
+ `;
+ document.head.append(style);
+ const mark='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1-1-4c0-5 4-9 9-9s9 4 9 9-4 9-9 9c-1.5 0-2.7-.3-4-1l-5 1z"/><path d="m12 7.6 1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2L7.6 12l3.2-1.2z"/></svg>';
+ const button=document.createElement('button');
+ button.type='button';button.id='askDistrict';button.title='Ask District';
+ button.setAttribute('aria-label','Ask District');button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','askPanel');
+ button.innerHTML=mark+'<span>Ask<span class="askLong"> District</span></span>';
+ $('edit').before(button);
+ const panel=document.createElement('dialog');
+ panel.id='askPanel';panel.setAttribute('aria-labelledby','askTitle');
+ panel.innerHTML=`
+ <div id="askHead"><div id="askTitle">`+mark+`Ask District</div>
+ <button type="button" id="askClear" hidden>Clear chat</button>
+ <button type="button" id="askClose" aria-label="Close chat" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+ <div id="askScroll" role="region" aria-label="Chat history" tabindex="0">
+  <div id="askWelcome"><strong>How are we tracking?</strong><p id="askIntro">Ask about daily opens, campaign goals or forecasts. Answers use the latest reports and exclude previews.</p><div id="askTime"></div></div>
+  <div id="askMessages" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
+  <div id="askBusy" role="status" hidden>Checking your question…</div>
+  <div id="askIdeas" aria-label="Suggested questions"></div>
+ </div>
+ <div id="askFoot"><div id="askForm" role="group" aria-label="Question">
+  <input type="text" id="askInput" aria-label="Ask a question about the ticker" placeholder="Ask about app opens…" maxlength="240" autocomplete="off" spellcheck="false" enterkeyhint="send" required>
+  <button id="askSend" type="button" aria-label="Send question" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+ </div><small>On-device AI · Read-only · Clears on close</small></div>`;
+ document.body.append(panel);
+ const input=$('askInput'),messages=$('askMessages'),ideas=$('askIdeas'),scroll=$('askScroll');
+ let context=null,running=null;
+ const examples=['Are we on track?','Where will we finish today?','What do we need per day for 8 Cr?','Compare this week with last week'];
+ function suggest(prompts){
+   ideas.replaceChildren();
+   for(const q of prompts){
+     const chip=document.createElement('button');
+     chip.type='button';chip.textContent=q;
+     chip.onclick=()=>ask(q);
+     ideas.append(chip);
+   }
+ }
+ function bubble(role,lines,stamp){
+   const el=document.createElement('div');
+   el.dataset.role=role;
+   if(role==='question')el.textContent=lines;
+   else{
+     for(const [i,text] of lines.filter(Boolean).entries()){
+       const p=document.createElement(i?'div':'strong');p.textContent=text;el.append(p);
+     }
+     if(stamp){const foot=document.createElement('small');foot.textContent=stamp;el.append(foot)}
+   }
+   messages.append(el);
+   return el;
+ }
+ function ready(){
+   $('askSend').disabled=!!running||!input.value.trim();
+   $('askBusy').hidden=!running;
+   ideas.hidden=!!running;
+ }
+ function clear(){
+   running?.abort();running=null;context=null;
+   messages.replaceChildren();input.value='';
+   $('askClear').hidden=true;$('askWelcome').hidden=false;
+   $('askTime').textContent=snapshot()?.stamp||'Waiting for reports';
+   suggest(examples);ready();scroll.scrollTop=0;
+ }
+ function fitPanel(){
+   const vv=window.visualViewport;
+   if(!vv||!panel.open)return;
+   panel.style.setProperty('--askHeight',vv.height+'px');
+   panel.style.setProperty('--askLift',Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+'px');
+ }
+ async function ask(text){
+   if(running||!panel.open||!text.trim())return;
+   const q=text.trim().slice(0,240);
+   const task=running=new AbortController();
+   $('askWelcome').hidden=true;$('askClear').hidden=false;
+   input.value='';ready();
+   const question=bubble('question',q);
+   scroll.scrollTop=scroll.scrollHeight;
+   let lines=unknown,stamp='';
+   try{
+     const intent=parse(q,calendarToday(),context);
+     if(intent.label==='unknown'&&intent.q&&window.LanguageModel){
+       let timer;
+       const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3200)});
+       const match=await Promise.race([localIntent(intent.q,task.signal),timeout]);
+       clearTimeout(timer);
+       if(task!==running)return;
+       if(match)intent.label=match;
+     }
+     const s=snapshot();
+     lines=answer(intent,s);
+     if(intent.q&&intent.label!=='unknown'){
+       stamp=s?.stamp||'';
+       if(!['explain','help','fresh','gaps'].includes(intent.label))context=intent;
+     }
+   }catch{lines=['I couldn’t verify that answer.','Try asking for a single date or check Report health.']}
+   if(task!==running)return;
+   running=null;task.abort();ready();
+   bubble('answer',lines,stamp);
+   while(messages.childElementCount>24)messages.firstElementChild.remove();
+   const next=context?.scope==='campaign'?['December forecast','How are we doing this week?']:
+     context?.label==='forecast'&&!context.scope?['How accurate is it?','What’s our pace?']:
+     context?.label==='day'?['Compare with yesterday','What’s the forecast today?']:
+     ['How many opens today?','Will we hit 8 Cr?'];
+   suggest(next);
+   if(window.innerWidth>540||!panel.contains(document.activeElement))input.focus({preventScroll:true});
+   scroll.scrollTop+=question.getBoundingClientRect().top-scroll.getBoundingClientRect().top-10;
+ }
+ button.onclick=()=>{
+   clear();panel.showModal();fitPanel();
+   window.visualViewport?.addEventListener('resize',fitPanel);
+   if(window.innerWidth>540||!panel.contains(document.activeElement))input.focus({preventScroll:true});
+ };
+ $('askClose').onclick=()=>panel.close();
+ $('askClear').onclick=()=>{clear();if(window.innerWidth>540)input.focus()};
+ panel.addEventListener('close',()=>{
+   window.visualViewport?.removeEventListener('resize',fitPanel);
+   clear();button.focus({preventScroll:true});
+ });
+ panel.addEventListener('click',e=>{
+   if(e.target!==panel)return;
+   const box=panel.getBoundingClientRect();
+   if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)panel.close();
+ });
+ input.oninput=ready;
+ $('askSend').onclick=()=>ask(input.value);
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();ask(input.value)}};
+})();
+
 }
