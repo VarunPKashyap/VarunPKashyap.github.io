@@ -563,6 +563,109 @@ function closeReplay(cut,hour){
  const mean=(values,abs=false)=>n?Math.round(values.reduce((v,x)=>v+(abs?Math.abs(x):x),0)/n):null;
  return {n,confirmed,mae:mean(errors,true),bias:mean(errors),base:mean(simple,true),baseBias:mean(simple)};
 }
+// Read-only forecast evaluation. An hourly CSV posting time is never a cutoff.
+// Both the matched replay and the evening trial use saved daily unique counts.
+const replayPoint=r=>hasForecast(r)&&!['corrected','balance','published'].includes(r.source);
+function errorStats(errors){
+ const mean=f=>errors.length?Math.round(errors.reduce((s,x)=>s+f(x),0)/errors.length):null;
+ return {n:errors.length,mae:mean(Math.abs),bias:mean(x=>x),low:errors.filter(x=>x<0).length};
+}
+function cutoffReview(a){
+ if(!replayPoint(a)||dayOf(a)<=19)return null;
+ const exact=[],near=[];
+ let days=0;
+ for(let d=19;d<Math.min(dayOf(a),calendarToday());d++){
+   const actual=latestFor(d);
+   if(!hasClose(actual))continue;
+   days++;
+   // Last report by this clock time, never an observation after it.
+   const r=allReports.findLast(x=>dayOf(x)===d&&x.t<=a.t);
+   if(!replayPoint(r)||a.t-r.t>900)continue;
+   const err=project(r,86400).close-actual.count;
+   near.push(err);
+   if(r.t===a.t)exact.push(err);
+ }
+ const match=exact.length>=2;
+ return {...errorStats(match?exact:near),days,exact:exact.length,match};
+}
+function cutoffNote(a){
+ const s=cutoffReview(a);
+ if(!s||s.n<2)return 'Too few past closes with a similar report time to judge this estimate.';
+ const at=(s.match?'At ':'In the 15 minutes up to ')+timeLabel(a.t)+' IST';
+ const direction=s.low===s.n?(s.n===2?' Both ran low.':' All ran low.'):s.bias===0?'':(' Estimates averaged '+fmt(Math.abs(s.bias))+(s.bias<0?' low.':' high.'));
+ return at+', '+s.n+' of '+s.days+' confirmed days had a matching report. Average absolute miss was '+fmt(s.mae)+' opens.'+direction;
+}
+
+// Experimental only. Fit a bounded ridge slope to next-reading residuals.
+// Freeze it before each date. No close, goal or session count is a feature.
+function eveningTrial(cut,scoreFrom=19){
+ let xx=.25,xy=0,pairs=0,estimate=null,changed=0;
+ const live=[],simple=[],trial=[],days=new Set(),trainingDays=new Set();
+ const cap=(v,m)=>Math.max(-m,Math.min(m,v));
+ const adjacent=(u,v)=>u&&v&&Math.floor(v.t/3600)===Math.floor(u.t/3600)+1&&
+   v.t-u.t>=1800&&v.t-u.t<=5400&&v.count>=u.count;
+ for(let d=19;d<=Math.min(cut,calendarToday(),41);d++){
+   const slope=pairs>=4&&trainingDays.size>=2?cap(Math.max(0,xy/xx),.2):0;
+   const last=latestFor(d);
+   const scored=d>=scoreFrom&&d<calendarToday()&&hasClose(last);
+   const ref=referenceFor(d).line,at=t=>interp(ref,t);
+   // One observation per clock hour so repeated imports carry no extra weight.
+   const slots=new Map();
+   for(const r of allReports)if(dayOf(r)===d&&r.t>=68400&&r.t<86400)slots.set(Math.floor(r.t/3600),r);
+   for(let h=20;h<=23;h++){
+     const a=slots.get(h),prev=slots.get(h-1),next=slots.get(h+1);
+     if(!replayPoint(a)||!(at(a.t)>0))continue;
+     const active=project(a,86400).close,scale=a.count/at(a.t);
+     let candidate=active;
+     if(replayPoint(prev)&&adjacent(prev,a)&&at(a.t)>at(prev.t)){
+       const delta=cap((a.count-prev.count)/((at(a.t)-at(prev.t))*scale)-1,.25);
+       const remaining=(at(Math.min(86400,a.t+5400))-at(a.t))*scale;
+       candidate=Math.max(a.count,Math.round(active+slope*delta*remaining));
+       if(d===cut&&d===calendarToday()&&a===last&&slope>0)estimate=candidate;
+       // Only completed pairs from earlier dates inform subsequent slopes.
+       if(d<cut&&replayPoint(next)&&adjacent(a,next)&&at(next.t)>at(a.t)){
+         const miss=next.count-project(a,next.t).count;
+         const y=cap(miss/((at(next.t)-at(a.t))*scale),.5);
+         xx+=delta*delta;xy+=delta*y;pairs++;trainingDays.add(d);
+       }
+     }
+     if(scored){
+       days.add(d);
+       simple.push(Math.round(at(86400)*scale)-last.count);
+       live.push(active-last.count);trial.push(candidate-last.count);
+       if(active!==candidate)changed++;
+     }
+   }
+ }
+ return {days:days.size,changed,estimate,live:errorStats(live),simple:errorStats(simple),trial:errorStats(trial)};
+}
+function refreshEvidence(){
+ const detail=$('accuracy');
+ if(!detail.open||detail.hidden)return;
+ const add=(id,title,copy)=>{
+   let para=$(id);
+   if(!para){para=document.createElement('p');para.id=id;detail.append(para)}
+   const label=document.createElement('strong');label.textContent=title;
+   para.replaceChildren(label,document.createElement('br'),document.createTextNode(copy));
+ };
+ add('matchedClose','Midnight estimate',cutoffNote(anchor)+' Each day counts once. Late data can change this replay.');
+ $('accuracyText').before($('matchedClose'));
+ // Separate future checks from the dates used to develop the trial.
+ const z=eveningTrial(selectedDay),since=selectedDay>=26?eveningTrial(selectedDay,25):null;
+ const matched=z.trial.n&&z.changed;
+ const bias=x=>x.bias===0?'on target':fmt(Math.abs(x.bias))+(x.bias<0?' low':' high');
+ const line=matched?
+   'Across '+z.live.n+' readings from 8 PM IST on '+z.days+' confirmed days, the average absolute miss was '+fmt(z.live.mae)+' opens for the ticker, '+fmt(z.trial.mae)+' for the trial and '+fmt(z.simple.mae)+' for simple pace. The ticker averaged '+bias(z.live)+' and the trial averaged '+bias(z.trial)+'.':
+   'Too few matched readings for a comparison.';
+ add('eveningCheck','Evening trial · excluded from totals',
+   (z.estimate!==null?'Trial midnight estimate at '+timeLabel(anchor.t)+' IST · '+fmt(z.estimate)+' opens. ':'')+line+
+   ' These are historical replays. The trial uses earlier evenings to adjust up to 5% of the next 90 minutes’ expected additions. Gaps keep the ticker estimate.');
+ if(since?.days>=2){
+   add('eveningFollowup','Checks since 25 Dec',
+     'Average absolute miss across '+since.live.n+' readings on '+since.days+' days after development · Ticker '+fmt(since.live.mae)+' opens · Trial '+fmt(since.trial.mae)+' opens.');
+ }else $('eveningFollowup')?.remove();
+}
+$('accuracy').addEventListener('toggle',refreshEvidence);
 function showCloseReview(){
  const box=$('closeReview');
  const checkpoints=[20,22].map(hour=>({hour,...closeReplay(selectedDay,hour)}));
@@ -604,12 +707,13 @@ function setupDay(reset=true,inspectionDay=selectedDay){
    (blend>0?Math.round(blend*100)+'% recent 3-hour pace':'Day-to-date pace')+' · vs '+shortDate(referenceDay)+'.';
  const cutoff=anchor||allReports.findLast(item=>dayOf(item)<selectedDay);
  const sample=cutoff?modelEvidence(cutoff):null;
- const evidence=sample?.n?'Hourly replay through '+shortDate(dayOf(cutoff))+' · '+sample.n+' next-report comparisons over '+sample.days+' day'+(sample.days===1?'':'s')+'. Average absolute error was '+fmt(Math.round(sample.mae))+' opens vs '+fmt(Math.round(sample.baseMae))+' using simple pacing. This replay follows cutoff order. Late reports and corrections can change the result. Midnight performance is evaluated separately.':'Too few eligible intervals to compare adaptive pacing with simple pacing. The ticker uses the reference day when recent data is insufficient.';
+ const evidence=sample?.n?'Next report · Replay through '+shortDate(dayOf(cutoff))+' · '+sample.n+' next-report comparisons over '+sample.days+' day'+(sample.days===1?'':'s')+'. Average absolute error was '+fmt(Math.round(sample.mae))+' opens vs '+fmt(Math.round(sample.baseMae))+' using simple pacing. This replay follows cutoff order. Late reports and corrections can change the result. Midnight performance is evaluated separately.':'The next-report check needs more consecutive readings. For now the ticker follows the reference day’s pace.';
  $('accuracy').hidden=!anchor||!hasForecast(anchor);
  const skipped=hasForecast(anchor)&&selectedDay>18&&referenceDay<selectedDay-1;
  const why=skipped?'The estimate uses '+shortDate(referenceDay)+' pace. '+shortDate(selectedDay-1)+(inferredClose(latestFor(selectedDay-1))?' has an inferred close.':' lacks a confirmed close or sufficient hourly coverage.')+' ':'';
  $('accuracyText').textContent=$('accuracyMonth').textContent=why+evidence;
  showCloseReview();
+ refreshEvidence();
  $('staticState').classList.remove('late');
  $('chartPred').hidden=!hasForecast(anchor);
  $('modes').hidden=!hasForecast(anchor);
@@ -879,7 +983,7 @@ function tick(force=false){
  if(force||lastTick<0){
    const basis=$('forecastSource');
    basis.hidden=final||p.close===null;
-   basis.textContent=basis.hidden?'':'Based on the '+timeLabel(anchor.t)+' IST report';
+   basis.textContent=basis.hidden?'':(morning(anchor.t)?'Early estimate · '+timeLabel(anchor.t)+' IST':'Based on the '+timeLabel(anchor.t)+' IST report');
  }
  $('close').textContent=final?fmt(goal):p.close===null?'—':fmt(p.close);
  $('margin').textContent=!goal?'Period goal covered':p.close===null?'Needs a report from 8 AM or later':targetDiff===0?'On target':fmt(Math.abs(targetDiff))+(targetDiff>=0?' above target':' below target');
@@ -3350,7 +3454,7 @@ function explainNumber(node){
    if(!hasForecast(anchor))return ['Forecast pending','An estimate needs a positive daily count from 8 AM IST or later.'];
    const f=project(anchor,86400),blend=selectedDay>18?learnStatus(anchor).weight:0;
    const base=selectedDay===18?'The evening estimate uses the 17 Dec pattern.':'We check what share of '+shortDate(referenceDay)+' opens had arrived by '+timeLabel(anchor.t)+' and apply that pattern here. '+(referenceDay<selectedDay-1?'A more recent day lacks a confirmed close or enough hourly readings. ':'')+(blend?'Recent three-hour momentum adjusts the next few hours.':'');
-   return [oldForecast()?'Earlier midnight estimate':'Midnight estimate',base,fmt(anchor.count)+' reported + '+fmt(f.count-anchor.count)+' expected = '+fmt(f.count)+'. That averages '+perSec((f.count-anchor.count)/(86400-anchor.t))+' opens per second after the report. The gap compares the estimate with the daily goal.'];
+   return [oldForecast()?'Earlier midnight estimate':'Midnight estimate',base,fmt(anchor.count)+' reported + '+fmt(f.count-anchor.count)+' expected = '+fmt(f.count)+'. That averages '+perSec((f.count-anchor.count)/(86400-anchor.t))+' opens per second after the report. The gap compares the estimate with the daily goal.',cutoffNote(anchor)];
  }
  if(key==='month')return ['Month to date','We add daily unique counts within the month. A returning user can count on different days.','Through 10 AM IST we ignore incoming MTD and use the previous balance plus today’s count when available. January starts at zero.'];
  if(key==='perSecond'){
