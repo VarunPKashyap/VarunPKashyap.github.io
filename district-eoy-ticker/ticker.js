@@ -226,6 +226,44 @@ function usableReference(line){
  return line.every(([t,n],i)=>Number.isFinite(n)&&n>=0&&(!i||
    (t>line[i-1][0]&&t-line[i-1][0]<=9000&&n>=line[i-1][1])));
 }
+// Estimate the pace inside a missed hour on a previously confirmed reference
+// day only. The harmonic slopes keep the cubic between the two measured counts.
+function gapPoint(left,start,end,right,t){
+ if(!left||!right||left[0]===0||t<start[0]||t>=end[0])return null;
+ const a=start[0]-left[0],b=end[0]-start[0],c=right[0]-end[0];
+ if(b<5400||b>9000||Math.min(a,c)<1800||Math.max(a,c)>5400)return null;
+ const before=(start[1]-left[1])/a,pace=(end[1]-start[1])/b,after=(right[1]-end[1])/c;
+ if(Math.min(before,pace,after)<=0)return null;
+ const slope=(h,k,r,s)=>3*(h+k)/((h+2*k)/r+(2*h+k)/s);
+ const p=slope(a,b,before,pace)-pace,q=slope(b,c,pace,after)-pace;
+ const u=(t-start[0])/b,v=1-u;
+ const count=Math.round(start[1]+b*u*(pace+v*(v*p-u*q)));
+ const rate=pace+v*(1-3*u)*p+u*(3*u-2)*q;
+ return {count,rate};
+}
+// Withhold one real reading at a time. A separate hour must supply each test.
+// Keep linear interpolation on sparse days or if error or bias fails to improve.
+function gapCheck(line){
+ const hours=new Set();
+ let abs=0,straight=0,bias=0,linearBias=0;
+ for(let i=2;i+2<line.length;i++){
+   const [t,actual]=line[i],hour=Math.floor(t/3600);
+   if(hours.has(hour))continue;
+   const start=line[i-1],end=line[i+1];
+   const test=gapPoint(line[i-2],start,end,line[i+2],t);
+   if(!test)continue;
+   const e=test.count-actual,l=interp([start,end],t)-actual;
+   abs+=Math.abs(e);straight+=Math.abs(l);bias+=e;linearBias+=l;
+   hours.add(hour);
+ }
+ return {n:hours.size,abs,straight,bias,linearBias,
+   use:hours.size>=12&&straight>0&&abs<=.9*straight&&Math.abs(bias)<=Math.abs(linearBias)};
+}
+function referenceGap(ref,t){
+ if(!ref.smooth)return null;
+ const l=ref.line,i=l.findIndex(point=>point[0]>t);
+ return i>=2&&i+1<l.length?gapPoint(l[i-2],l[i-1],l[i],l[i+1],t):null;
+}
 const referenceFor=(()=>{
  let snapshot=null,refs=new Map();
  return d=>{
@@ -237,7 +275,12 @@ const referenceFor=(()=>{
        const curve=samples(k);
        if(usableReference(curve)){day=k;line=curve;break}
      }
-     refs.set(d,{day,line});
+     // Only the older-day fallback uses this curve. Preserve the immediate
+     // prior-day model, the unmodified simple comparator and the raw history.
+     const smooth=day>=18&&day<d-1&&
+       !allReports.some(r=>dayOf(r)===day&&r.source==='corrected')&&
+       line.some(([t],i)=>i&&t-line[i-1][0]>=5400)&&gapCheck(line).use;
+     refs.set(d,{day,line,smooth});
    }
    return refs.get(d);
  };
@@ -250,11 +293,13 @@ function scaledProjection(a,t){
  if(!hasForecast(a))return hold();
  t=Math.max(a.t,Math.min(t,86400));
  const learned=learnedForecast(a,t);if(learned)return learned;
- const line=referenceFor(dayOf(a)).line,at=interp(line,a.t);
+ const ref=referenceFor(dayOf(a)),line=ref.line;
+ const at=referenceGap(ref,a.t)?.count??interp(line,a.t);
  if(!(at>0))return hold();
- const factor=a.count/at,count=Math.max(a.count,Math.round(interp(line,t)*factor));
+ const point=referenceGap(ref,t),factor=a.count/at;
+ const count=Math.max(a.count,Math.round((point?.count??interp(line,t))*factor));
  const right=line.findIndex(row=>row[0]>t),left=right-1;
- const rate=right<1?0:factor*(line[right][1]-line[left][1])/(line[right][0]-line[left][0]);
+ const rate=point?factor*point.rate:right<1?0:factor*(line[right][1]-line[left][1])/(line[right][0]-line[left][0]);
  return {count,mtd:morning(a.t)||a.mtd===null?a.mtd:a.mtd+count-a.count,close:Math.max(count,Math.round(line.at(-1)[1]*factor)),rate};
 }
 // A late reading may inform campaign projections only. Never post it as MTD.
@@ -588,6 +633,14 @@ function cutoffReview(a){
  const match=exact.length>=2;
  return {...errorStats(match?exact:near),days,exact:exact.length,match};
 }
+function referenceGapNote(a){
+ if(!hasForecast(a)||dayOf(a)<=18)return '';
+ const ref=referenceFor(dayOf(a)),line=ref.line;
+ if(!referenceGap(ref,a.t))return '';
+ const i=line.findIndex(([t])=>t>a.t);
+ if(a.t===line[i-1][0])return '';
+ return 'The '+shortDate(ref.day)+' reference has a gap from '+timeLabel(line[i-1][0])+' to '+timeLabel(line[i][0])+' IST. We estimate the pace inside it from the readings on both sides. ';
+}
 function cutoffNote(a){
  const s=cutoffReview(a);
  if(!s||s.n<2)return 'Too few past closes with a similar report time to judge this estimate.';
@@ -648,7 +701,7 @@ function refreshEvidence(){
    const label=document.createElement('strong');label.textContent=title;
    para.replaceChildren(label,document.createElement('br'),document.createTextNode(copy));
  };
- add('matchedClose','Midnight estimate',cutoffNote(anchor)+' Each day counts once. Late data can change this replay.');
+ add('matchedClose','Midnight estimate',referenceGapNote(anchor)+cutoffNote(anchor)+' Each day counts once. Late data can change this replay.');
  $('accuracyText').before($('matchedClose'));
  // Separate future checks from the dates used to develop the trial.
  const z=eveningTrial(selectedDay),since=selectedDay>=26?eveningTrial(selectedDay,25):null;
@@ -3454,7 +3507,7 @@ function explainNumber(node){
    if(!hasForecast(anchor))return ['Forecast pending','An estimate needs a positive daily count from 8 AM IST or later.'];
    const f=project(anchor,86400),blend=selectedDay>18?learnStatus(anchor).weight:0;
    const base=selectedDay===18?'The evening estimate uses the 17 Dec pattern.':'We check what share of '+shortDate(referenceDay)+' opens had arrived by '+timeLabel(anchor.t)+' and apply that pattern here. '+(referenceDay<selectedDay-1?'A more recent day lacks a confirmed close or enough hourly readings. ':'')+(blend?'Recent three-hour momentum adjusts the next few hours.':'');
-   return [oldForecast()?'Earlier midnight estimate':'Midnight estimate',base,fmt(anchor.count)+' reported + '+fmt(f.count-anchor.count)+' expected = '+fmt(f.count)+'. That averages '+perSec((f.count-anchor.count)/(86400-anchor.t))+' opens per second after the report. The gap compares the estimate with the daily goal.',cutoffNote(anchor)];
+   return [oldForecast()?'Earlier midnight estimate':'Midnight estimate',base,fmt(anchor.count)+' reported + '+fmt(f.count-anchor.count)+' expected = '+fmt(f.count)+'. That averages '+perSec((f.count-anchor.count)/(86400-anchor.t))+' opens per second after the report. The gap compares the estimate with the daily goal.',referenceGapNote(anchor)+cutoffNote(anchor)];
  }
  if(key==='month')return ['Month to date','We add daily unique counts within the month. A returning user can count on different days.','Through 10 AM IST we ignore incoming MTD and use the previous balance plus today’s count when available. January starts at zero.'];
  if(key==='perSecond'){
