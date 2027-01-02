@@ -3903,7 +3903,8 @@ function explainNumber(node){
      const list=rows.slice(start,end+1);
      const total=key=>list.reduce((n,x)=>n+x[key],0),goal=total(adjusted?'adjusted':'original');
      const through=Math.min(cut,end),all=list.every(finished);
-     const soFar=list.filter(x=>x.day<=through&&x.actual!=null&&!inferredClose(x));
+     // For inferred days, actual holds only the last reported count or null.
+     const soFar=list.filter(x=>x.day<=through&&x.actual!=null);
      const tally=soFar.reduce((n,x)=>n+x.actual,0);
      const incomplete=soFar.length<through-start+1||soFar.some(x=>x.day<today&&!finished(x));
      if(label==='compare'){
